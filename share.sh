@@ -44,6 +44,20 @@ if [ -z "$address" ]; then
   exit 1
 fi
 
+# Whoever asks for the address too early hears that there is no such address, and their network remembers that for a minute.
+# So this asks two name servers that this network does not use itself, and shows the address only when they know it.
+known() {
+  for ask in https://dns.google/resolve https://cloudflare-dns.com/dns-query; do
+    if curl -fs --max-time 5 -H "accept: application/dns-json" "$ask?name=${address#https://}&type=A" 2>/dev/null | grep -q '"Answer"'; then return 0; fi
+  done
+  return 1
+}
+echo "Waiting until the internet knows it. That takes a minute or two"
+for _ in $(seq 45); do
+  if known; then break; fi
+  sleep 4
+done
+
 echo "Telling Sherlost about it"
 keep PUBLIC_URL "$address"
 keep TRUSTED_PROXY "$(docker network inspect sherlost_default --format '{{(index .IPAM.Config 0).Subnet}}')" # so it still knows one visitor from another
@@ -52,11 +66,16 @@ if [ -z "$(value MAIL_URL)" ]; then
 fi
 docker compose up -d --wait front worker
 
-for _ in $(seq 30); do
-  if curl -fs --max-time 5 "$address/healthz" >/dev/null 2>&1; then break; fi
-  sleep 2
+works=""
+for _ in $(seq 20); do
+  if curl -fs --max-time 5 "$address/healthz" >/dev/null 2>&1; then works=yes; break; fi
+  sleep 3
 done
 echo
+if [ -z "$works" ]; then
+  echo "This network does not know the address yet. Wait some minutes, or use the mobile data of your phone."
+  echo
+fi
 echo "Everybody with this address can open your Sherlost while this computer is awake:"
 echo
 echo "  $address"

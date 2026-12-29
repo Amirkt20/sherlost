@@ -1,5 +1,12 @@
 # What is new
 
+## 1.0.1
+
+- `sh share.sh` waits until the internet knows the new address. Before, a phone could ask too early and hear that it does not exist.
+- The code has the MIT licence, and the README explains Sherlost to everybody.
+
+To start it, download `sherlost.zip`, unpack it, and type `sh start.sh` in its folder. An earlier Sherlost keeps its data and its settings.
+
 ## 1.0.0
 
 The first version for real use.

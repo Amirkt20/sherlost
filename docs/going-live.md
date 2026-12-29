@@ -8,7 +8,7 @@
 sh share.sh
 ```
 
-After half a minute you have a public https address, such as `https://some-random-words.trycloudflare.com`, and a page with a code for the camera of your phone. It is free and needs no account. `sh share.sh stop` ends it.
+After a minute or two you have a public https address, such as `https://some-random-words.trycloudflare.com`, and a page with a code for the camera of your phone. It is free and needs no account. `sh share.sh stop` ends it.
 
 - Everybody with the address can come in, as long as your computer is awake. Nobody can guess it.
 - It is another address every time, so do not print posters with it.

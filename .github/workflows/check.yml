@@ -86,6 +86,9 @@ jobs:
           # Cloudflare gives these addresses away without a promise. A day without one is not a mistake in Sherlost.
           if ! sh share.sh; then echo "::warning::Cloudflare gave no address, so sharing was not tested"; exit 0; fi
           address=$(sed -n 's/^PUBLIC_URL=//p' .env) && test -n "$address"
+          if ! curl -sf --retry 24 --retry-all-errors --retry-delay 5 "$address/healthz"; then
+            echo "::warning::The address of Cloudflare did not work in time, so sharing was not tested"; sh share.sh stop; exit 0
+          fi
           say() { curl -sSf --retry 8 --retry-all-errors --retry-delay 5 -b jar -c jar -H "x-sherlost: 1" -H "content-type: application/json" "$@"; }
           say "$address/v1/me" | grep '"borrowed":true'
           say -d '{"name":"Phone","email":"phone@example.org","password":"a quiet blue harbour"}' "$address/v1/accounts" | grep '"name":"Phone"'
