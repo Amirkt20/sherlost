@@ -52,11 +52,13 @@ known() {
   done
   return 1
 }
-echo "Waiting until the internet knows it. That takes a minute or two"
-for _ in $(seq 45); do
+printf "Waiting until the internet knows it. That takes one to five minutes "
+for n in $(seq 150); do
   if known; then break; fi
+  if [ $((n % 5)) = 0 ]; then printf .; fi
   sleep 4
 done
+echo
 
 echo "Telling Sherlost about it"
 keep PUBLIC_URL "$address"
@@ -73,7 +75,7 @@ for _ in $(seq 20); do
 done
 echo
 if [ -z "$works" ]; then
-  echo "This network does not know the address yet. Wait some minutes, or use the mobile data of your phone."
+  echo "This network does not know the address yet. It may still come. Try it again in some minutes."
   echo
 fi
 echo "Everybody with this address can open your Sherlost while this computer is awake:"
