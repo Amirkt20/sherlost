@@ -134,6 +134,7 @@ def play(s: Story):
     lena.goto(link(s.mail(LENA, "Choose a new password")))
     lena.get_by_label("New password").fill(SECOND)
     lena.get_by_role("button", name="Save and sign in").click()
+    lena.wait_for_url(lambda url: "/reset" not in url)
     s.done("Lena has a new password", lena)
 
     lena.goto(gym + "/manage")
