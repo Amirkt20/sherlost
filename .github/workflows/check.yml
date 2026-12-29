@@ -1,0 +1,74 @@
+# Every change is tested before anybody uses it: the code by itself, and then the whole app the way start.sh starts it.
+name: Check
+
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+
+permissions: { contents: read }
+concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  code:
+    name: Code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: sherlost, POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U sherlost" --health-interval 2s --health-retries 20
+      queue: { image: "valkey/valkey:8-alpine", ports: ["6379:6379"] }
+      vectors: { image: "qdrant/qdrant:v1.20.3", ports: ["6333:6333"] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: server/requirements/*.txt }
+      - run: pip install -r server/requirements/dev.txt && pip install --no-deps rapidocr-onnxruntime==1.2.3
+      - run: ruff check server tools --config server/pyproject.toml
+      - run: python -m pytest -q
+        working-directory: server
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci --no-audit --no-fund && npx tsc --noEmit && npm run build
+        working-directory: web
+      - run: shellcheck start.sh
+
+  app:
+    name: The whole app
+    runs-on: ubuntu-24.04-arm # the same kind of processor as in a new Mac
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # Building the models takes minutes and a lot of downloading. They only change when the script changes.
+      - uses: actions/cache@v6
+        with: { path: models, key: "models-${{ hashFiles('tools/build_models.py') }}" }
+      - name: Start it like on a laptop
+        run: sh start.sh
+      - run: test -f models/photo.onnx || (mkdir -p models && docker compose cp worker:/app/models/. models/)
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install httpx playwright && playwright install --with-deps --only-shell chromium
+      - name: Play the whole story in a browser
+        run: python tools/story.py --pictures pictures
+      - name: Break things while people use it
+        run: python tools/rehearsal.py
+      - name: Start it again, and find everything as it was
+        run: |
+          docker compose stop && sh start.sh
+          for _ in $(seq 30); do docker compose logs demo | grep -q "nothing to add" && exit 0; sleep 1; done; exit 1
+      - name: Start it the way a server would, with https and without the demo
+        run: |
+          sed -i 's/^DOMAIN=.*/DOMAIN=localhost/; s/^MAIL_URL=.*/MAIL_URL=smtp:\/\/mail.example.org/; s/^MAIL_FROM=.*/MAIL_FROM=test@example.org/; s/^CONTACT=.*/CONTACT=test@example.org/' .env
+          docker compose down && sh start.sh
+          curl -ksSf --retry 10 --retry-all-errors https://localhost/v1/me | tee me.json
+          python -c "import json; me = json.load(open('me.json')); assert me['demo'] is None and me['contact'] == 'test@example.org'"
+          sleep 20 && docker compose exec -T db psql -U sherlost -Atc "SELECT count(*) FROM people WHERE email LIKE '%.example'" | grep -x 0
+          ! curl -s --max-time 3 http://localhost:8080/healthz
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --tail 80
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: pictures, path: pictures, if-no-files-found: ignore, retention-days: 7 }

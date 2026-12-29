@@ -1,0 +1,10 @@
+-r api.txt
+onnxruntime==1.29.0
+opencv-python-headless==5.0.0.93
+pillow==13.0.0
+pillow_heif==1.9.0
+# what rapidocr-onnxruntime needs, without the OpenCV build that expects a screen
+pyclipper==1.4.0
+PyYAML==6.0.3
+shapely==2.2.0
+six==1.17.0

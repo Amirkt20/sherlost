@@ -1,0 +1,40 @@
+{
+  "places": [
+    {"id": "riverside-station", "name": "Riverside Station", "desk": "Next to the ticket office, ground floor", "hours": "Every day, 7:00 to 22:00", "domains": [],
+     "staff": {"ada@demo.example": "manager", "joris@demo.example": "desk"},
+     "spots": [{"id": "platform-1", "name": "Platform 1"}, {"id": "platform-2", "name": "Platform 2"}, {"id": "waiting-room", "name": "Waiting room"},
+               {"id": "cafe", "name": "Café"}, {"id": "ticket-hall", "name": "Ticket hall"}, {"id": "bus-stop", "name": "Bus stop"}]},
+    {"id": "riverside-university", "name": "Riverside University", "desk": "Reception of the main building", "hours": "Monday to Friday, 8:00 to 18:00",
+     "domains": ["riverside-university.example"], "staff": {"ada@demo.example": "desk"},
+     "spots": [{"id": "library", "name": "Library"}, {"id": "canteen", "name": "Canteen"}, {"id": "hall-a", "name": "Lecture hall A"},
+               {"id": "sports-hall", "name": "Sports hall"}, {"id": "bikes", "name": "Bike parking"}]}
+  ],
+  "found": [
+    {"at": "riverside-station", "photo": "brown-hat", "who": "sam@demo.example", "place": "cafe", "hours": 118},
+    {"at": "riverside-station", "photo": "green-mug", "who": "joris@demo.example", "place": "waiting-room", "hours": 97},
+    {"at": "riverside-station", "photo": "red-boot", "who": "joris@demo.example", "place": "platform-1", "hours": 90, "note": "Only the left one. It was standing on the bench."},
+    {"at": "riverside-station", "photo": "toy-robot", "who": "sam@demo.example", "place": "ticket-hall", "hours": 74},
+    {"at": "riverside-station", "photo": "sunglasses", "who": "sam@demo.example", "place": "cafe", "hours": 71},
+    {"at": "riverside-station", "photo": "pastel-sneaker", "who": "joris@demo.example", "place": "platform-2", "hours": 52},
+    {"at": "riverside-station", "photo": "handheld-console", "who": "joris@demo.example", "place": "waiting-room", "hours": 47, "note": "It still works."},
+    {"at": "riverside-station", "photo": "husky-toy", "who": "sam@demo.example", "place": "bus-stop", "hours": 30},
+    {"at": "riverside-station", "photo": "dotted-pencil-case", "who": "sam@demo.example", "place": "platform-2", "hours": 27},
+    {"at": "riverside-station", "photo": "green-speaker", "who": "joris@demo.example", "place": "platform-1", "hours": 23},
+    {"at": "riverside-station", "photo": "dog-backpack", "who": "sam@demo.example", "place": "ticket-hall", "hours": 21},
+    {"at": "riverside-station", "photo": "dinosaur-lunch-box", "who": "sam@demo.example", "place": "platform-2", "hours": 8},
+    {"at": "riverside-station", "photo": "teddy-bear", "who": "joris@demo.example", "place": "waiting-room", "hours": 5},
+    {"at": "riverside-station", "photo": "blue-backpack", "who": "sam@demo.example", "place": "platform-1", "hours": 2, "note": "Under the last seat of the 8:12 train."},
+    {"at": "riverside-university", "photo": "alarm-clock", "who": "ada@demo.example", "place": "hall-a", "hours": 100},
+    {"at": "riverside-university", "photo": "grey-gloves", "who": "ada@demo.example", "place": "bikes", "hours": 76},
+    {"at": "riverside-university", "photo": "shiny-sneaker", "who": "ada@demo.example", "place": "sports-hall", "hours": 48},
+    {"at": "riverside-university", "photo": "sloth-toy", "who": "ada@demo.example", "place": "library", "hours": 29},
+    {"at": "riverside-university", "photo": "white-speaker", "who": "ada@demo.example", "place": "canteen", "hours": 20},
+    {"at": "riverside-university", "photo": "red-backpack", "who": "ada@demo.example", "place": "library", "hours": 4}
+  ],
+  "lost": [
+    {"at": "riverside-station", "photos": ["blue-backpack"], "who": "mila@demo.example", "place": "platform-1", "hours": 4, "describe": "My blue school backpack"},
+    {"at": "riverside-station", "photos": [], "who": "mila@demo.example", "place": "cafe", "hours": 28, "describe": "Green umbrella with a wooden handle"},
+    {"at": "riverside-station", "photos": ["green-speaker"], "who": "sam@demo.example", "place": "platform-1", "hours": 26, "describe": "Green speaker for the beach"},
+    {"at": "riverside-university", "photos": ["red-backpack"], "who": "noor@riverside-university.example", "place": "library", "hours": 6, "describe": "Dark red backpack with badges"}
+  ]
+}

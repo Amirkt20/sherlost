@@ -1,0 +1,35 @@
+# Sherlost on a server, for real people: https with an automatic certificate, real mail and no demo.
+# start.sh uses this file by itself when .env has a DOMAIN. See docs/going-live.md
+
+x-live: &live
+  environment:
+    PUBLIC_URL: https://${DOMAIN:?Fill in DOMAIN in .env, for example lost.example.org}
+    MAIL_URL: ${MAIL_URL:?Fill in MAIL_URL in .env, because people have to confirm their address}
+    MAIL_FROM: ${MAIL_FROM:?Fill in MAIL_FROM in .env, for example Sherlost <lost@example.org>}
+    MAILBOX_URL: ""
+    DEMO: "0"
+
+services:
+  # Gets a certificate for the domain by itself, and keeps it up to date.
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN}", "--to", "front:8080"]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["certificates:/data"]
+    depends_on:
+      front: { condition: service_healthy }
+
+  front:
+    ports: !reset [] # only through https
+    environment: { TRUSTED_PROXY: 172.30.80.0/24 } # so it knows who the visitor is
+
+  api: *live
+  worker: *live
+  demo: *live # takes the demo people away, if there are any
+  mailbox: { profiles: [laptop] }
+
+networks:
+  default: { ipam: { config: [{ subnet: 172.30.80.0/24 }] } }
+
+volumes: { certificates: }

@@ -1,0 +1,16 @@
+[project]
+name = "sherlost"
+version = "1.0.0"
+description = "Lost and found that recognises things by looking at them"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 180
+lint.select = ["E", "F", "I", "UP", "ASYNC"]
+lint.ignore = ["E731"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]

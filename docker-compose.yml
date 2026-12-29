@@ -1,0 +1,119 @@
+# Sherlost on one laptop. Start it with ./start.sh
+#
+#   more copies of the web app:  docker compose up -d --no-recreate --scale api=4
+#   more workers:                docker compose up -d --no-recreate --scale worker=3
+
+name: sherlost
+
+x-server: &server
+  restart: unless-stopped
+  environment: &env
+    DATABASE_URLS: postgresql://sherlost:${DB_PASSWORD:?Run ./start.sh, it creates the secrets}@db:5432/sherlost
+    REDIS_URL: redis://queue:6379/0
+    QDRANT_URL: http://vectors:6333
+    S3_ENDPOINT: http://photos:8333
+    S3_BUCKET: sherlost
+    AWS_ACCESS_KEY_ID: sherlost
+    AWS_SECRET_ACCESS_KEY: ${S3_SECRET:?Run ./start.sh, it creates the secrets}
+    AWS_DEFAULT_REGION: us-east-1
+    EYES_URL: http://worker:9000
+    SECRET_KEY: ${SECRET_KEY:?Run ./start.sh, it creates the secrets}
+    DEMO: ${DEMO:-1}
+    PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${PORT:-8080}}
+    # On a laptop all mail goes to the test mailbox. For real mail, see docs/going-live.md
+    MAIL_URL: ${MAIL_URL:-smtp://mailbox:1025}
+    MAIL_FROM: ${MAIL_FROM:-Sherlost <hello@sherlost.example>}
+    MAILBOX_URL: http://localhost:${MAILBOX_PORT:-8025}
+    CONTACT: ${CONTACT:-} # an e-mail address for questions, shown on the privacy page
+    # Signing in with Google, see docs/google.md. The SSO lines are for any other OpenID Connect provider.
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    SSO_NAME: ${SSO_NAME:-}
+    SSO_ISSUER: ${SSO_ISSUER:-}
+    SSO_CLIENT_ID: ${SSO_CLIENT_ID:-}
+    SSO_CLIENT_SECRET: ${SSO_CLIENT_SECRET:-}
+  depends_on:
+    db: { condition: service_healthy }
+    queue: { condition: service_healthy }
+    vectors: { condition: service_healthy }
+    photos: { condition: service_healthy }
+
+services:
+  # The front door: the app's files, load balancing and a cache for pictures.
+  front:
+    build: ./web
+    image: sherlost/front
+    restart: unless-stopped
+    ports: ["${BIND:-127.0.0.1}:${PORT:-8080}:8080"] # only this computer, unless BIND says otherwise
+    environment:
+      VISITOR_RATE: ${VISITOR_RATE:-40r/s} # requests per second for one visitor
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1} # another proxy in front of this one, if there is any
+    depends_on:
+      api: { condition: service_healthy }
+
+  # The web app. Keeps nothing in memory, so there can be any number of copies.
+  api:
+    <<: *server
+    build: { context: ., dockerfile: server/Dockerfile, target: api }
+    image: sherlost/api
+    deploy: { replicas: 2 }
+
+  # The eyes. Each worker takes the next photo from the line.
+  worker:
+    <<: *server
+    build: { context: ., dockerfile: server/Dockerfile, target: worker }
+    image: sherlost/worker
+    stop_grace_period: 40s
+
+  # Makes the demo people and places and hands in the photos. Once, when the shelf is empty.
+  demo:
+    <<: *server
+    build: { context: ., dockerfile: server/Dockerfile, target: demo }
+    image: sherlost/demo
+    restart: "no"
+    environment: { <<: *env, API_URL: "http://api:8000" }
+    healthcheck: { disable: true }
+    depends_on:
+      api: { condition: service_healthy }
+
+  # Catches every mail that the app sends, so nothing leaves this computer by accident.
+  mailbox:
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    ports: ["127.0.0.1:${MAILBOX_PORT:-8025}:8025"] # never for others: these mails can open accounts
+    environment: { MP_DISABLE_VERSION_CHECK: "true", MP_MAX_MESSAGES: "500" }
+
+  # --- where things are kept ---
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: sherlost, POSTGRES_DB: sherlost, POSTGRES_PASSWORD: "${DB_PASSWORD}" }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "sherlost", "-h", "127.0.0.1"], interval: 5s, timeout: 3s, retries: 20, start_interval: 1s, start_period: 40s }
+
+  queue:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "--appendonly", "yes", "--protected-mode", "no"] # only reachable for the other containers
+    volumes: ["queue:/data"]
+    healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 5s, timeout: 3s, retries: 20, start_interval: 1s, start_period: 20s }
+
+  vectors:
+    image: qdrant/qdrant:v1.20.3
+    restart: unless-stopped
+    environment: { QDRANT__TELEMETRY_DISABLED: "true" }
+    volumes: ["vectors:/qdrant/storage"]
+    # The image has no curl, so bash itself knocks on the port.
+    healthcheck: { test: ["CMD", "bash", "-c", ":> /dev/tcp/127.0.0.1/6333"], interval: 5s, timeout: 3s, retries: 20, start_interval: 1s, start_period: 30s }
+
+  photos:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command: ["server", "-dir=/data", "-ip=photos", "-ip.bind=0.0.0.0", "-s3", "-master.volumeSizeLimitMB=512", "-volume.max=50"]
+    environment: { AWS_ACCESS_KEY_ID: sherlost, AWS_SECRET_ACCESS_KEY: "${S3_SECRET}" }
+    volumes: ["photos:/data"]
+    # Any answer is fine, also 403: that means it is awake and guards the photos.
+    healthcheck: { test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://127.0.0.1:8333/"], interval: 5s, timeout: 3s, retries: 30, start_interval: 1s, start_period: 60s }
+
+volumes: { db: , queue: , vectors: , photos: }
