@@ -17,6 +17,7 @@ front:
   visitorRate: 40r/s # requests per second for one visitor
   trustedProxy: ""   # who may tell us the visitor's address. Empty: the ingress when there is one, otherwise nobody
   nodePort: 0        # a fixed port on every node, for a cluster on your own computer
+  resources: { requests: { cpu: 50m, memory: 40Mi }, limits: { memory: 256Mi } }
 
 api:
   min: 2
@@ -61,6 +62,7 @@ existingSecret: ""
 # address of a managed service instead, and the chart leaves that part out.
 stores:
   storageClass: ""
+  cpu: 50m           # what each of them asks for. They take more when they need it
   database: { urls: "", replicaUrls: "", size: 10Gi }  # several addresses with a comma between them are several shards
   queue: { url: "", size: 2Gi }
   vectors: { url: "", apiKey: "", size: 5Gi }

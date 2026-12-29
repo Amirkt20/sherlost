@@ -172,3 +172,18 @@ async def forever(name: str, step, pause: float):
         except Exception as error:
             log.warning("%s: %s: %s", name, type(error).__name__, error)
         await asyncio.sleep(pause)
+
+
+async def patiently(*steps, seconds=90):
+    """When a whole cluster starts at once, the stores may need a moment longer than the app. So the order does not matter."""
+    until = time.monotonic() + seconds
+    for step in steps:
+        while True:
+            try:
+                await step()
+                break
+            except Exception as error:
+                if time.monotonic() > until:
+                    raise
+                log.info("waiting for a store that is still starting: %s: %s", type(error).__name__, error)
+                await asyncio.sleep(1)

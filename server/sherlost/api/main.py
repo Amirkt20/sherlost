@@ -14,7 +14,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_
 
 from .. import logs
 from ..core.things import NotAllowed, NotFound
-from ..infra.line import forever
+from ..infra.line import forever, patiently
 from ..settings import Settings
 from .accounts import accounts
 from .deps import Busy, NotSignedIn, Services
@@ -30,10 +30,8 @@ SECONDS = Histogram("sherlost_answer_seconds", "Time per answer", ["route"], buc
 async def lifespan(app: FastAPI):
     logs.start()
     x: Services = app.state.x
-    await x.db.open()
     await x.photos.open()
-    await x.db.migrate()
-    await asyncio.gather(x.photos.ready(), x.vectors.ready(), x.line.ready())
+    await patiently(x.db.open, x.db.migrate, x.photos.ready, x.vectors.ready, x.line.ready)
     heart = asyncio.create_task(forever("heartbeat", x.here, 4))
     log.info("ready")
     yield

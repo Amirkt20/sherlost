@@ -19,7 +19,7 @@ from .core.things import NotAllowed, Org, Role
 from .core.visitors import PASSWORD, PEOPLE, SHARED
 from .infra.database import Database
 from .infra.directory import Directory
-from .infra.line import Line
+from .infra.line import Line, patiently
 from .infra.store import Store
 from .settings import Settings
 
@@ -46,8 +46,7 @@ async def main():
     story = json.loads((folder / "story.json").read_text())
 
     db, line = Database(s.databases, s.replicas, size=2), Line(s.redis, "demo")
-    await db.open()
-    await db.migrate()
+    await patiently(db.open, db.migrate)
     store = Store(db, line)
     people = Directory(db, store)
     if not s.demo:

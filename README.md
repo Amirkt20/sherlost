@@ -30,8 +30,9 @@ sh start.sh
 Then open <http://localhost:8080>. The first start downloads a little over 1 GB, half of it for the vision models, and takes a few minutes. After that it takes seconds.
 
 - **Mails** do not leave your computer. Read them in the test mailbox at <http://localhost:8025>.
-- **Sign in with Google** appears once you add your own key. That takes five minutes: [docs/google.md](docs/google.md).
+- **Google** needs a key of your own before it lets people in. The button on the sign-in page tells you how to get one in five minutes, and so does [docs/google.md](docs/google.md).
 - **For real people**, with your own domain and real mail: [docs/going-live.md](docs/going-live.md).
+- **On Kubernetes**, with copies that come and go by themselves: [docs/kubernetes.md](docs/kubernetes.md).
 - **Start over** with an empty shelf: `docker compose down -v`, then `sh start.sh`.
 
 ### Five minutes with the demo
@@ -93,6 +94,8 @@ cd server && SECRET_KEY=$(openssl rand -hex 32) python -m pytest
 
 The tests need PostgreSQL, Redis and Qdrant on their usual ports. The tests with the real models are skipped when the models are missing.
 
+GitHub does this after every change. It also starts the whole app like on a laptop, plays the story from signing up to collecting in a real browser, kills parts of it while people are clicking, and does the same once more on a Kubernetes cluster.
+
 | Folder | What is in it |
 | --- | --- |
 | `server/sherlost/core` | The business: words, states and decisions. No database, no network |
@@ -101,7 +104,8 @@ The tests need PostgreSQL, Redis and Qdrant on their usual ports. The tests with
 | `server/sherlost/api` | The web addresses, one per step of the process |
 | `server/sherlost/vision` | The models |
 | `web` | The screens (React) and the front door (nginx) |
-| `tools` | Building the models, measuring, load test |
+| `deploy` | The chart for Kubernetes, and OpenTofu for the cluster itself |
+| `tools` | Building the models, measuring, playing the story in a browser, breaking things on purpose |
 | `demo` | The demo people, places and photos, with [their sources](demo/CREDITS.md) |
 
 ## Built with

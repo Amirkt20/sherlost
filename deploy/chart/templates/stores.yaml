@@ -24,7 +24,7 @@ spec:
             - { name: PGDATA, value: /data/database }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: {{ include "secret" . }}, key: POSTGRES_PASSWORD } } }
           readinessProbe: { exec: { command: [pg_isready, -U, sherlost, -h, 127.0.0.1] }, periodSeconds: 3 }
-          resources: { requests: { cpu: 100m, memory: 200Mi } }
+          resources: { requests: { cpu: {{ $s.cpu }}, memory: 200Mi } }
           volumeMounts: [{ name: data, mountPath: /data }]
   {{- include "disk" (dict "root" . "size" $s.database.size) | nindent 2 }}
 ---
@@ -54,7 +54,7 @@ spec:
           args: [valkey-server, --dir, /data, --appendonly, "yes", --protected-mode, "no"]
           ports: [{ containerPort: 6379 }]
           readinessProbe: { exec: { command: [valkey-cli, ping] }, periodSeconds: 3 }
-          resources: { requests: { cpu: 50m, memory: 64Mi } }
+          resources: { requests: { cpu: {{ $s.cpu }}, memory: 64Mi } }
           volumeMounts: [{ name: data, mountPath: /data }]
   {{- include "disk" (dict "root" . "size" $s.queue.size) | nindent 2 }}
 ---
@@ -84,7 +84,7 @@ spec:
           env: [{ name: QDRANT__TELEMETRY_DISABLED, value: "true" }]
           ports: [{ name: http, containerPort: 6333 }]
           readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 3 }
-          resources: { requests: { cpu: 50m, memory: 200Mi } }
+          resources: { requests: { cpu: {{ $s.cpu }}, memory: 200Mi } }
           volumeMounts: [{ name: data, mountPath: /qdrant/storage }]
   {{- include "disk" (dict "root" . "size" $s.vectors.size) | nindent 2 }}
 ---
@@ -117,7 +117,7 @@ spec:
             - { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: {{ include "secret" . }}, key: AWS_SECRET_ACCESS_KEY } } }
           ports: [{ name: s3, containerPort: 8333 }]
           readinessProbe: { tcpSocket: { port: s3 }, periodSeconds: 3 }
-          resources: { requests: { cpu: 50m, memory: 200Mi } }
+          resources: { requests: { cpu: {{ $s.cpu }}, memory: 200Mi } }
           volumeMounts: [{ name: data, mountPath: /data }]
   {{- include "disk" (dict "root" . "size" $s.photos.size) | nindent 2 }}
 ---

@@ -24,8 +24,10 @@ class Database:
 
     async def open(self):
         options = dict(min_size=1, max_size=self.size, init=_prepare, command_timeout=15)
-        self.writers = [await asyncpg.create_pool(u, **options) for u in self.urls]
-        self.readers = [await asyncpg.create_pool(u, **options) for u in self.reader_urls] or self.writers
+        for pools, urls in ((self.writers, self.urls), (self.readers, self.reader_urls)):
+            for url in urls[len(pools):]:  # a second try goes on where the first one stopped
+                pools.append(await asyncpg.create_pool(url, **options))
+        self.readers = self.readers or self.writers
 
     async def close(self):
         for pool in {*self.writers, *self.readers}:

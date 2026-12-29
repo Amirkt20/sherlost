@@ -18,7 +18,7 @@ from .app.letters import Letters
 from .app.seeing import Seeing
 from .infra.database import Database
 from .infra.directory import Directory
-from .infra.line import MAIL, Line, forever
+from .infra.line import MAIL, Line, forever, patiently
 from .infra.passport import Passport
 from .infra.photos import Photos
 from .infra.post import Post
@@ -53,10 +53,8 @@ class Worker:
     async def run(self):
         for sig in (signal.SIGTERM, signal.SIGINT):
             asyncio.get_running_loop().add_signal_handler(sig, self.stopping.set)
-        await self.db.open()
         await self.photos.open()
-        await self.db.migrate()
-        await asyncio.gather(self.photos.ready(), self.vectors.ready(), self.line.ready())
+        await patiently(self.db.open, self.db.migrate, self.photos.ready, self.vectors.ready, self.line.ready)
         server = uvicorn.Server(uvicorn.Config(self._http(), host="0.0.0.0", port=9000, log_config=None, access_log=False))
         server.install_signal_handlers = lambda: None
         side = [asyncio.create_task(t) for t in (

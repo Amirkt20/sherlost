@@ -40,12 +40,16 @@ function Password({ label, hint, ...rest }: { label: string; hint?: string } & I
   );
 }
 
-/** Google, or the account of an organisation. Only shown when somebody has set it up. */
+/** Google, or the account of an organisation. In the demo, the Google button tells how to switch it on. */
 function Providers({ then }: { then: string }) {
   const { providers, demo } = useSession();
-  if (!providers.length) return demo ? <p className="hint">Signing in with Google appears here once you add your own Google key. That takes five minutes: see docs/google.md.</p> : null;
+  const [asking, setAsking] = useState(false);
+  const google = providers.some((p) => p.id === "google");
+  if (!providers.length && !demo) return null;
   return (
     <>
+      {!google && demo && <Button className="wide-button" onClick={() => setAsking(true)}><GoogleLogoIcon size={21} weight="bold" aria-hidden="true" /> Continue with Google</Button>}
+      {asking && <SwitchOnGoogle onClose={() => setAsking(false)} />}
       {providers.map((p) => (
         <a key={p.id} className="button button-plain wide-button" href={`/v1/signin/${p.id}?then=${encodeURIComponent(then)}`}>
           {p.id === "google" ? <GoogleLogoIcon size={21} weight="bold" aria-hidden="true" /> : <IdentificationBadgeIcon size={21} weight="fill" aria-hidden="true" />} Continue with {p.name}
@@ -53,6 +57,26 @@ function Providers({ then }: { then: string }) {
       ))}
       <p className="or"><span>or</span></p>
     </>
+  );
+}
+
+/** Google wants to know every app that asks. So each Sherlost needs its own key, and only its owner can make that. */
+function SwitchOnGoogle({ onClose }: { onClose: () => void }) {
+  const address = `${location.origin}/v1/signin/google/back`;
+  const [copied, setCopied] = useState(false);
+  return (
+    <Dialog title="Switch on Google" onClose={onClose}>
+      <p>Google only lets people into apps that it knows. Your own key is free and takes about five minutes.</p>
+      <ol className="steps">
+        <li>Open the <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">Google Auth Platform</a>, choose <b>Get started</b>, and take <b>External</b> as audience.</li>
+        <li>Under <b>Clients</b>, create a <b>Web application</b> with this redirect address:
+          <span className="copy"><code>{address}</code><Button onClick={() => { void navigator.clipboard?.writeText(address).then(() => setCopied(true)); }}>{copied ? "Copied" : "Copy"}</Button></span>
+        </li>
+        <li>Put the two codes that you get in the file <code>.env</code>, after <code>GOOGLE_CLIENT_ID=</code> and <code>GOOGLE_CLIENT_SECRET=</code>.</li>
+        <li>Run <code>sh start.sh</code> again. From then on this button signs you in.</li>
+      </ol>
+      <p className="hint">More about this is in docs/google.md.</p>
+    </Dialog>
   );
 }
 

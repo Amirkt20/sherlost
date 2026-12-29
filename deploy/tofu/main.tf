@@ -78,17 +78,20 @@ resource "helm_release" "sherlost" {
   depends_on = [terraform_data.images, helm_release.metrics, helm_release.keda]
   name       = "sherlost"
   chart      = "${path.module}/../chart"
-  timeout    = 600
+  timeout    = 420
 
   values = [yamlencode({
     url   = "http://localhost:${var.port}"
     demo  = true
-    front = { nodePort = 30080, visitorRate = var.visitor_rate }
+    front = { nodePort = 30080, visitorRate = var.visitor_rate, resources = { requests = { cpu = "10m" } } }
     mail  = { testMailbox = true, nodePort = 30025, testMailboxUrl = "http://localhost:${var.mailbox_port}" }
     images = {
       front = "sherlost/front:latest", api = "sherlost/api:latest", worker = "sherlost/worker:latest", demo = "sherlost/demo:latest"
     }
-    worker = { max = var.most_workers }
+    # One small computer has to hold everything, so each copy asks for little. In a real cluster it is more.
+    api    = { max = 4, resources = { requests = { cpu = "50m" } } }
+    worker = { max = var.most_workers, resources = { requests = { cpu = "50m", memory = "700Mi" } } }
+    stores = { cpu = "20m" }
   })]
 
   # A new version of the images has the same name here, so this note is what makes Kubernetes look again.

@@ -21,7 +21,7 @@ export function Top({ place, pages = [] }: { place?: Place; pages?: [to: string,
         )}
         {person
           ? <Link href="~/account" className="who" aria-label={`Your account, ${person.name}`}><i aria-hidden="true">{person.name.charAt(0).toUpperCase()}</i><span>{person.name}</span></Link>
-          : <Link href="~/signin" className="button button-plain small">Sign in</Link>}
+          : where !== "/signin" && <Link href="~/signin" className="button button-plain small">Sign in</Link>}
       </header>
       <ConfirmBar />
     </>
