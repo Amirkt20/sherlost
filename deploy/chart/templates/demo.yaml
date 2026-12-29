@@ -1,0 +1,22 @@
+# After every installation and update: fills an empty demo, or takes the demo people away when the demo is off.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-demo
+  annotations: { helm.sh/hook: "post-install,post-upgrade", helm.sh/hook-delete-policy: before-hook-creation }
+spec:
+  backoffLimit: 6
+  template:
+    metadata: { labels: {{ include "labels" (dict "root" . "part" "demo") }} }
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      containers:
+        - name: demo
+          image: {{ .Values.images.demo }}
+          imagePullPolicy: {{ .Values.images.pull }}
+          {{- include "env" . | nindent 10 }}
+          env: [{ name: API_URL, value: "http://{{ .Release.Name }}-api:8000" }]
+          securityContext: {{- include "safe" . | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

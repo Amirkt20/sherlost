@@ -2,7 +2,6 @@
 from uuid import UUID
 
 from conftest import picture
-
 from sherlost.core.people import address, belongs
 from sherlost.core.things import Org
 

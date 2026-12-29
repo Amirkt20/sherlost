@@ -1,0 +1,21 @@
+{{- $name := .Release.Name }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-settings
+  labels: {{ include "all-labels" (dict "root" . "part" "settings") }}
+data:
+  PUBLIC_URL: {{ .Values.url | quote }}
+  DEMO: {{ ternary "1" "0" .Values.demo | quote }}
+  CONTACT: {{ .Values.contact | quote }}
+  REDIS_URL: {{ .Values.stores.queue.url | default (printf "redis://%s-queue:6379/0" $name) | quote }}
+  QDRANT_URL: {{ .Values.stores.vectors.url | default (printf "http://%s-vectors:6333" $name) | quote }}
+  S3_ENDPOINT: {{ .Values.stores.photos.url | default (printf "http://%s-photos:8333" $name) | quote }}
+  S3_BUCKET: {{ .Values.stores.photos.bucket | quote }}
+  AWS_DEFAULT_REGION: {{ .Values.stores.photos.region | quote }}
+  EYES_URL: http://{{ $name }}-worker:9000
+  VISION_THREADS: {{ .Values.worker.threads | quote }}
+  MAIL_FROM: {{ .Values.mail.from | quote }}
+  MAILBOX_URL: {{ ternary .Values.mail.testMailboxUrl "" .Values.mail.testMailbox | quote }}
+  SSO_NAME: {{ .Values.signIn.ssoName | quote }}
+  SSO_ISSUER: {{ .Values.signIn.ssoIssuer | quote }}

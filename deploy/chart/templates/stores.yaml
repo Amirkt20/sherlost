@@ -1,0 +1,142 @@
+{{- /* One copy of each store. Good for trying out and for a small place. See stores in values.yaml for the alternative. */}}
+{{- $s := .Values.stores }}
+{{- if not $s.database.urls }}
+{{- $me := dict "root" . "part" "database" }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-database
+  labels: {{ include "all-labels" $me }}
+spec:
+  serviceName: {{ .Release.Name }}-database
+  selector: { matchLabels: {{ include "labels" $me }} }
+  template:
+    metadata: { labels: {{ include "labels" $me }} }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: database
+          image: postgres:17-alpine
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: sherlost }
+            - { name: POSTGRES_DB, value: sherlost }
+            - { name: PGDATA, value: /data/database }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: {{ include "secret" . }}, key: POSTGRES_PASSWORD } } }
+          readinessProbe: { exec: { command: [pg_isready, -U, sherlost, -h, 127.0.0.1] }, periodSeconds: 3 }
+          resources: { requests: { cpu: 100m, memory: 200Mi } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  {{- include "disk" (dict "root" . "size" $s.database.size) | nindent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: {{ .Release.Name }}-database }
+spec: { clusterIP: None, selector: {{ include "labels" $me }}, ports: [{ port: 5432 }] }
+{{- end }}
+{{- if not $s.queue.url }}
+{{- $me := dict "root" . "part" "queue" }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-queue
+  labels: {{ include "all-labels" $me }}
+spec:
+  serviceName: {{ .Release.Name }}-queue
+  selector: { matchLabels: {{ include "labels" $me }} }
+  template:
+    metadata: { labels: {{ include "labels" $me }} }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: queue
+          image: valkey/valkey:8-alpine
+          args: [valkey-server, --dir, /data, --appendonly, "yes", --protected-mode, "no"]
+          ports: [{ containerPort: 6379 }]
+          readinessProbe: { exec: { command: [valkey-cli, ping] }, periodSeconds: 3 }
+          resources: { requests: { cpu: 50m, memory: 64Mi } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  {{- include "disk" (dict "root" . "size" $s.queue.size) | nindent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: {{ .Release.Name }}-queue }
+spec: { selector: {{ include "labels" $me }}, ports: [{ port: 6379 }] }
+{{- end }}
+{{- if not $s.vectors.url }}
+{{- $me := dict "root" . "part" "vectors" }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-vectors
+  labels: {{ include "all-labels" $me }}
+spec:
+  serviceName: {{ .Release.Name }}-vectors
+  selector: { matchLabels: {{ include "labels" $me }} }
+  template:
+    metadata: { labels: {{ include "labels" $me }} }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: vectors
+          image: qdrant/qdrant:v1.20.3
+          env: [{ name: QDRANT__TELEMETRY_DISABLED, value: "true" }]
+          ports: [{ name: http, containerPort: 6333 }]
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 3 }
+          resources: { requests: { cpu: 50m, memory: 200Mi } }
+          volumeMounts: [{ name: data, mountPath: /qdrant/storage }]
+  {{- include "disk" (dict "root" . "size" $s.vectors.size) | nindent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: {{ .Release.Name }}-vectors }
+spec: { selector: {{ include "labels" $me }}, ports: [{ port: 6333 }] }
+{{- end }}
+{{- if not $s.photos.url }}
+{{- $me := dict "root" . "part" "photos" }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-photos
+  labels: {{ include "all-labels" $me }}
+spec:
+  serviceName: {{ .Release.Name }}-photos
+  selector: { matchLabels: {{ include "labels" $me }} }
+  template:
+    metadata: { labels: {{ include "labels" $me }} }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: photos
+          image: chrislusf/seaweedfs:4.56
+          args: [server, -dir=/data, -ip={{ .Release.Name }}-photos, -ip.bind=0.0.0.0, -s3, -master.volumeSizeLimitMB=512, -volume.max=50]
+          env:
+            - { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: {{ include "secret" . }}, key: AWS_ACCESS_KEY_ID } } }
+            - { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: {{ include "secret" . }}, key: AWS_SECRET_ACCESS_KEY } } }
+          ports: [{ name: s3, containerPort: 8333 }]
+          readinessProbe: { tcpSocket: { port: s3 }, periodSeconds: 3 }
+          resources: { requests: { cpu: 50m, memory: 200Mi } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  {{- include "disk" (dict "root" . "size" $s.photos.size) | nindent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: {{ .Release.Name }}-photos }
+# Its parts find each other by this name while it is still starting.
+spec: { clusterIP: None, publishNotReadyAddresses: true, selector: {{ include "labels" $me }}, ports: [{ port: 8333 }] }
+{{- end }}
+---
+# Only Sherlost itself reaches the stores, and KEDA the line, because it counts what is waiting there.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: {{ .Release.Name }}-stores }
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }} }
+    matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [database, vectors, photos, queue] }]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }} } } }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: keda } } }]
+      ports: [{ port: 6379 }]

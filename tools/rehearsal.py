@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
+
 from load import person
 
 DEMO = Path(__file__).parents[1] / "demo"
@@ -44,12 +45,14 @@ def sh(*command: str, **env) -> str:
 class Compose:
     """One computer with Docker."""
     app, mailbox = "http://localhost:8080", "http://localhost:8025"
+    pause = 2.0  # seconds between two photos
 
     def prepare(self):  # all visitors come from this one computer, so its limit has to go up
         sh("docker", "compose", "up", "-d", "--no-deps", "--wait", "front", VISITOR_RATE="100000r/s")
 
-    def more_copies(self):
+    def more_copies(self) -> str:
         sh("docker", "compose", "up", "-d", "--no-deps", "--no-recreate", "--scale", "api=4", "--scale", "worker=2", "api", "worker")
+        return "there are 4 copies of the web app and 2 workers now"
 
     def kill(self, what: str):
         sh("docker", "kill", sh("docker", "compose", "ps", "-q", what).split()[0])
@@ -69,12 +72,19 @@ class Compose:
 
 class Cluster(Compose):
     """Kubernetes brings dead copies back by itself, and replaces them one by one for a new version."""
+    pause = 0.3  # so the line becomes long enough for more workers
 
     def prepare(self):
         pass
 
-    def more_copies(self):
-        sh("kubectl", "scale", "deployment/sherlost-api", "--replicas=4")
+    def more_copies(self) -> str:
+        """Nobody asks for them here. Kubernetes has to see by itself that the line is long."""
+        until = time.time() + 150
+        while (n := int(sh("kubectl", "get", "deployment/sherlost-worker", "-o", "jsonpath={.status.readyReplicas}") or 0)) < 2:
+            if time.time() > until:
+                raise SystemExit("The line is long, but no extra worker came.")
+            time.sleep(1)
+        return f"the line became long, and Kubernetes started more workers by itself: {n} are working now"
 
     def kill(self, what: str):
         pod = sh("kubectl", "get", "pods", "-l", f"app.kubernetes.io/component={what}", "--field-selector=status.phase=Running", "-o", "name").split()[0]
@@ -144,7 +154,8 @@ async def main():
 
     async def act(text: str, what, *args):
         say(text)
-        await asyncio.to_thread(what, *args)
+        if told := await asyncio.to_thread(what, *args):
+            say(told)
 
     stage.prepare()
     browser = {"base_url": app, "timeout": 30, "headers": {"x-sherlost": "1"}}
@@ -161,13 +172,13 @@ async def main():
             ids = []
             for n in range(a.photos):
                 ids.append(await hand_in(finder, place, photos[n % len(photos)], uploads))
-                await asyncio.sleep(2)
+                await asyncio.sleep(stage.pause)
             return ids
 
         people = [asyncio.create_task(visit()) for _ in range(a.people)]
         bringing = asyncio.create_task(bring())
         await asyncio.sleep(5)
-        await act("more copies of the web app and more workers", stage.more_copies)
+        await act(f"{a.people} people are clicking and photos are coming in", stage.more_copies)
         await asyncio.sleep(8)
         await act("a web copy dies", stage.kill, "api")
         await asyncio.sleep(6)

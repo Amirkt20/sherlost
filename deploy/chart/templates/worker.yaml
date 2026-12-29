@@ -1,0 +1,59 @@
+{{- $name := printf "%s-worker" .Release.Name }}
+{{- $me := dict "root" . "part" "worker" }}
+{{- $line := .Values.stores.queue.url | default (printf "redis://%s-queue.%s.svc.cluster.local:6379/0" .Release.Name .Release.Namespace) }}
+{{- $address := $line | trimPrefix "rediss://" | trimPrefix "redis://" | splitList "/" | first }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{ include "all-labels" $me }}
+spec:
+  selector: { matchLabels: {{ include "labels" $me }} }
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  template:
+    metadata:
+      labels: {{ include "labels" $me }}
+      annotations: {{- include "settings-sum" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60 # enough to finish the photo in hand
+      {{- include "spread" $me | nindent 6 }}
+      containers:
+        - name: worker
+          image: {{ .Values.images.worker }}
+          imagePullPolicy: {{ .Values.images.pull }}
+          ports: [{ name: http, containerPort: 9000 }]
+          {{- include "env" . | nindent 10 }}
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 2, failureThreshold: 90 }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 5, timeoutSeconds: 4 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20, timeoutSeconds: 10, failureThreshold: 5 }
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext: {{- include "safe" . | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{ include "all-labels" $me }}
+spec:
+  selector: {{ include "labels" $me }}
+  ports: [{ name: http, port: 9000 }]
+---
+# The length of the line decides how many workers there are, not how busy the processors are. A worker is always busy
+# when there is work, so the processor would say the same for ten waiting photos as for ten thousand.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: { name: {{ $name }} }
+spec:
+  scaleTargetRef: { name: {{ $name }} }
+  minReplicaCount: {{ .Values.worker.min }}
+  maxReplicaCount: {{ .Values.worker.max }}
+  pollingInterval: 5
+  advanced: { horizontalPodAutoscalerConfig: { behavior: { scaleDown: { stabilizationWindowSeconds: 180 } } } }
+  triggers:
+    - type: redis-streams
+      metadata: { address: {{ $address | quote }}, enableTLS: {{ hasPrefix "rediss://" $line | quote }}, stream: "line:look", streamLength: {{ .Values.worker.photosEach | quote }} }
+    - type: redis-streams
+      metadata: { address: {{ $address | quote }}, enableTLS: {{ hasPrefix "rediss://" $line | quote }}, stream: "line:compare", streamLength: {{ .Values.worker.comparisonsEach | quote }} }

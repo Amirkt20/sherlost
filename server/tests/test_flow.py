@@ -4,8 +4,8 @@ from uuid import UUID
 
 import asyncpg
 import pytest
-from conftest import picture
 
+from conftest import picture
 from sherlost.core.ids import new_id
 from sherlost.infra.line import LINES
 

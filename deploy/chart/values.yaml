@@ -1,0 +1,67 @@
+# How people reach the app. Links in mails and QR codes start with this.
+url: http://localhost:8080
+demo: false          # demo people with a public password. Only for trying it out
+contact: ""          # an e-mail address for questions, shown on the privacy page
+
+images:
+  front: sherlost/front:latest
+  api: sherlost/api:latest
+  worker: sherlost/worker:latest
+  demo: sherlost/demo:latest
+  pull: IfNotPresent
+imagesVersion: ""    # change this to replace all copies when the images are new but their names are not
+
+# Copies come and go by themselves between these numbers.
+front:
+  copies: 2
+  visitorRate: 40r/s # requests per second for one visitor
+  trustedProxy: ""   # who may tell us the visitor's address. Empty: the ingress when there is one, otherwise nobody
+  nodePort: 0        # a fixed port on every node, for a cluster on your own computer
+
+api:
+  min: 2
+  max: 10
+  cpu: 60            # start another copy when they use more than this percentage of what they asked for
+  resources: { requests: { cpu: 150m, memory: 180Mi }, limits: { memory: 512Mi } }
+
+worker:
+  min: 1
+  max: 8
+  photosEach: 5      # this many photos in the line for each worker. Needs KEDA
+  comparisonsEach: 12
+  threads: 2
+  resources: { requests: { cpu: "1", memory: 900Mi }, limits: { memory: 1500Mi } }
+
+ingress:
+  enabled: false
+  host: lost.example.org
+  className: ""
+  annotations: {}    # for example cert-manager.io/cluster-issuer: letsencrypt
+  tlsSecret: sherlost-tls
+
+mail:
+  url: ""            # smtps://name:password@host:465
+  from: Sherlost <hello@sherlost.example>
+  testMailbox: false # catches every mail instead of sending it
+  testMailboxUrl: http://localhost:8025
+  nodePort: 0
+
+signIn:
+  googleClientId: ""
+  googleClientSecret: ""
+  ssoName: ""
+  ssoIssuer: ""
+  ssoClientId: ""
+  ssoClientSecret: ""
+
+# A secret of your own with the keys that templates/secret.yaml lists. Without it, the chart makes one and keeps it.
+existingSecret: ""
+
+# Where things are kept. The chart brings one copy of each. For something that may never be lost, fill in the
+# address of a managed service instead, and the chart leaves that part out.
+stores:
+  storageClass: ""
+  database: { urls: "", replicaUrls: "", size: 10Gi }  # several addresses with a comma between them are several shards
+  queue: { url: "", size: 2Gi }
+  vectors: { url: "", apiKey: "", size: 5Gi }
+  photos: { url: "", bucket: sherlost, accessKey: "", secretKey: "", region: us-east-1, size: 20Gi }

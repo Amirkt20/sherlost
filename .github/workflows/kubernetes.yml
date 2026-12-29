@@ -1,0 +1,64 @@
+# Builds a cluster from nothing with OpenTofu, puts Sherlost on it, and lets things go wrong there.
+name: Kubernetes
+
+on:
+  push:
+    branches: [main, kubernetes]
+    paths: [deploy/**, server/**, web/**, tools/**, .github/workflows/kubernetes.yml]
+  workflow_dispatch:
+
+permissions: { contents: read }
+concurrency: { group: "kubernetes-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  cluster:
+    name: From nothing to a working cluster
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with: { path: models, key: "models-${{ hashFiles('tools/build_models.py') }}" }
+      - uses: opentofu/setup-opentofu@v2
+        with: { tofu_wrapper: false }
+      - name: Read the chart and the plan
+        run: |
+          kind version && kubectl version --client && helm version --short
+          helm lint deploy/chart
+          helm template sherlost deploy/chart > plain.yaml
+          helm template sherlost deploy/chart --set ingress.enabled=true,demo=true,mail.testMailbox=true,front.nodePort=30080,mail.nodePort=30025 > full.yaml
+          helm template sherlost deploy/chart --set stores.database.urls=postgresql://a/b,stores.queue.url=redis://c:6379/0,stores.vectors.url=http://d,stores.photos.url=https://e > outside.yaml
+          grep -c '^kind:' plain.yaml full.yaml outside.yaml
+          tofu fmt -check -diff deploy/tofu && tofu -chdir=deploy/tofu init -input=false && tofu -chdir=deploy/tofu validate
+      - name: Build the images
+        run: |
+          touch .env && export DB_PASSWORD=x S3_SECRET=x SECRET_KEY=x
+          docker compose build front api worker demo
+          test -f models/photo.onnx || (id=$(docker create sherlost/worker) && docker cp "$id:/app/models/." models/ && docker rm "$id")
+      - name: Make the cluster, and Sherlost on it
+        run: |
+          tofu -chdir=deploy/tofu apply -auto-approve -input=false -var visitor_rate=100000r/s
+          kubectl get pods -A -o wide
+      - name: Nothing is different from what is written down
+        run: tofu -chdir=deploy/tofu plan -input=false -detailed-exitcode -var visitor_rate=100000r/s
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install httpx playwright && playwright install --with-deps --only-shell chromium
+      - name: Play the whole story in a browser
+        run: |
+          kubectl wait --for=condition=complete job/sherlost-demo --timeout=180s
+          python tools/story.py --pictures pictures
+      - name: Break things while people use it
+        run: python tools/rehearsal.py --kubernetes
+      - if: always()
+        run: |
+          kubectl get pods,hpa,scaledobject -o wide
+          kubectl get events --sort-by=.lastTimestamp | tail -60
+      - if: failure()
+        run: |
+          kubectl describe pods | tail -200
+          for part in api worker front database queue vectors photos demo; do echo "== $part"; kubectl logs -l app.kubernetes.io/component=$part --tail=40 --prefix --all-containers; done
+          kubectl logs -n keda -l app=keda-operator --tail=40
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: pictures-kubernetes, path: pictures, if-no-files-found: ignore, retention-days: 7 }

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: sherlost
+description: Lost and found that recognises things by looking at them
+type: application
+version: 2.0.0
+appVersion: "2.0.0"

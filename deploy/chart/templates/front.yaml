@@ -1,0 +1,68 @@
+{{- $name := printf "%s-front" .Release.Name }}
+{{- $me := dict "root" . "part" "front" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{ include "all-labels" $me }}
+spec:
+  replicas: {{ .Values.front.copies }}
+  selector: { matchLabels: {{ include "labels" $me }} }
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  template:
+    metadata:
+      labels: {{ include "labels" $me }}
+      annotations: { sherlost/images: {{ .Values.imagesVersion | quote }} }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      {{- include "spread" $me | nindent 6 }}
+      containers:
+        - name: front
+          image: {{ .Values.images.front }}
+          imagePullPolicy: {{ .Values.images.pull }}
+          ports: [{ name: http, containerPort: 8080 }]
+          env:
+            # The name of all copies together. It gives their addresses one by one, so nginx can try the next when one is gone.
+            - { name: API_HOST, value: "{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc.cluster.local:8000" }
+            - { name: VISITOR_RATE, value: {{ .Values.front.visitorRate | quote }} }
+            - { name: TRUSTED_PROXY, value: {{ .Values.front.trustedProxy | default (ternary "10.0.0.0/8" "127.0.0.1" .Values.ingress.enabled) | quote }} }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 3 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 15, failureThreshold: 4 }
+          lifecycle: { preStop: { exec: { command: [sleep, "6"] } } }
+          resources: { requests: { cpu: 50m, memory: 40Mi }, limits: { memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false, seccompProfile: { type: RuntimeDefault } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{ include "all-labels" $me }}
+spec:
+  type: {{ ternary "NodePort" "ClusterIP" (gt (int .Values.front.nodePort) 0) }}
+  selector: {{ include "labels" $me }}
+  ports:
+    - { name: http, port: 80, targetPort: http {{- if gt (int .Values.front.nodePort) 0 }}, nodePort: {{ .Values.front.nodePort }}{{ end }} }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: {{ $name }} }
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: {{ include "labels" $me }} }
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  annotations: {{- toYaml .Values.ingress.annotations | nindent 4 }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  tls: [{ hosts: [{{ .Values.ingress.host }}], secretName: {{ .Values.ingress.tlsSecret }} }]
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: {{ $name }}, port: { name: http } } } }] }
+{{- end }}
