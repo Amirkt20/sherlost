@@ -29,6 +29,8 @@ async def person(http: httpx.AsyncClient, place: str, end: float, waits: list, s
             answer = await http.get(path)
             seen[answer.status_code] += 1
             seen["copy " + answer.headers.get("x-served-by", "front")] += 1
+            if answer.status_code != 200:
+                seen[f"{answer.status_code} at {path}"] += 1
             if path.endswith("/shelf") and answer.status_code == 200:
                 pictures = [i["image"] for i in answer.json()["items"] if i["image"] and i["image"].startswith("/img/")]
         except httpx.HTTPError as error:

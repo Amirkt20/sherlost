@@ -1,4 +1,5 @@
 """The kinds of things people lose, and what the app calls their colours."""
+import re
 
 # What people lose, and how a photo of it could be described. A kind may have several descriptions.
 KINDS: dict[str, tuple[str, ...]] = {
@@ -38,3 +39,12 @@ PRIVATE = {"Keys", "Card", "Passport", "Medicine"}
 RISKY = {"Keys", "Card", "Passport"}  # hidden even when it only might be one
 
 COLOURS = ("black", "white", "grey", "red", "orange", "yellow", "green", "teal", "blue", "navy", "purple", "pink", "brown", "beige")
+
+
+def _words(text: str) -> set[str]:
+    return {w.removesuffix("s") for w in re.findall(r"[a-z]{3,}", text.lower().replace("gray", "grey"))} - {"with", "and", "the", "for", "that"}
+
+
+def fitting(say: str, kind: str | None, colours: list[str]) -> int:
+    """How many of the words name the kind or the colour. Far less clever than the model, but it needs no worker."""
+    return len(_words(say) & _words(" ".join([kind or "", *KINDS.get(kind or "", ()), *colours])))

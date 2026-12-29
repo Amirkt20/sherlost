@@ -296,3 +296,15 @@ async def test_lists_come_from_the_read_only_copy(world):
     item = await world.hand_in(picture("trumpet", "yellow"), who="noor", org="station")
     await world.work()
     assert item in {i["id"] for i in (await world.call("sam", "GET", "/v1/station/shelf")).json()["items"]}
+
+
+async def test_searching_goes_on_without_any_worker(world):
+    green, black = [await world.hand_in(picture("umbrella", colour)) for colour in ("green", "black")]
+    await world.work()
+    eyes, world.x.search.eyes = world.x.search.eyes, "http://127.0.0.1:9"  # nobody lives there
+    try:
+        found = (await world.call("mila", "GET", "/v1/riverside/shelf", params={"say": "my green umbrellas"})).json()
+        assert green in [i["id"] for i in found["items"]] and black not in [i["id"] for i in found["items"]] and found["exact"]
+        assert (await world.call("mila", "GET", "/v1/riverside/shelf", params={"say": "a yellow submarine"})).json()["items"] == []
+    finally:
+        world.x.search.eyes = eyes

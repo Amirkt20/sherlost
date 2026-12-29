@@ -48,6 +48,7 @@ Looking at a photo takes one or two seconds of calculating, saving it takes mill
 - The job is written to the database together with the item (the *outbox*). When the queue is down, the work waits there.
 - A job that fails four times is put aside, so it cannot block the rest.
 - On Kubernetes the length of the line decides how many workers there are.
+- When no worker is there at all, photos wait and searching goes on in a simpler way, by kind and colour.
 
 *Limit:* one photo is always looked at by one worker, so the first answer never comes faster than that.
 
