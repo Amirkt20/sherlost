@@ -66,7 +66,7 @@ The web app only saves the photo and puts a job in the line, so it answers in mi
 1. **Find the object** and cut it out. The room behind it is never shown to anyone.
 2. **Look at it** in four directions and turn that into one list of 512 numbers. Photos of the same thing get similar numbers.
 3. **Read** the words printed on it, name its kind and colours, and blur the words in the public picture. They become the question for the owner.
-4. **Search** the numbers of everything on the shelf. This takes milliseconds and stays fast when the shelf grows, so the first answer appears about a second after the upload.
+4. **Search** the numbers of everything on the shelf. This takes milliseconds and stays fast when the shelf grows. When no other photo is waiting, the first answer appears two or three seconds after the upload.
 5. **Take a second look** at the best three only, point by point. This takes a few seconds and makes the answer more certain. Those are the lines in the picture above.
 
 A clear match with the right answer is approved without anybody at the desk, as long as the owner's own photo shows the words that we blurred. Everything else goes to a person.

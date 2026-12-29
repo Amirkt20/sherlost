@@ -28,33 +28,41 @@ free() { # the first port that nothing else is using
   done
   echo "$1"
 }
-used() { # a secret from an earlier start in another folder, because the old data can only be opened with it
+port_of() { docker port "sherlost-$1-1" "$2" 2>/dev/null | head -1 | sed 's/.*://'; }
+used() { # a setting from an earlier start in another folder. The old data can only be opened with the old secrets
   docker inspect "sherlost-$1-1" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n "s/^$2=//p" | head -1
 }
 fresh() { od -An -tx1 -N32 /dev/urandom | tr -d ' \n'; }
 
 if [ ! -f .env ]; then
   key=$(used api SECRET_KEY) db=$(used db POSTGRES_PASSWORD) s3=$(used photos AWS_SECRET_ACCESS_KEY)
-  port=$(docker port sherlost-front-1 8080 2>/dev/null | head -1 | sed 's/.*://')
+  port=$(port_of front 8080) mailbox=$(port_of mailbox 8025) demo=$(used api DEMO) mail=$(used api MAIL_URL)
+  case $mail in *//mailbox:1025) mail="" ;; esac # that is only the test mailbox
+  if [ -z "$db" ] && docker volume inspect sherlost_db >/dev/null 2>&1; then
+    echo "An earlier Sherlost left its data behind, and only its own .env can open it."
+    echo "Copy that file from the old folder to this one. Or start empty, and lose the old data:"
+    echo "  docker volume rm sherlost_db sherlost_queue sherlost_vectors sherlost_photos"
+    exit 1
+  fi
   umask 077
   cat > .env <<END
 SECRET_KEY=${key:-$(fresh)}
 DB_PASSWORD=${db:-$(fresh)}
 S3_SECRET=${s3:-$(fresh)}
 PORT=${port:-$(free 8080 8081 8090 8181 8282)}
-MAILBOX_PORT=$(free 8025 8026 8027)
+MAILBOX_PORT=${mailbox:-$(free 8025 8026 8027)}
 BIND=127.0.0.1
-DEMO=1
+DEMO=${demo:-1}
 
 # Signing in with Google: see docs/google.md
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
+GOOGLE_CLIENT_ID=$(used api GOOGLE_CLIENT_ID)
+GOOGLE_CLIENT_SECRET=$(used api GOOGLE_CLIENT_SECRET)
 
 # For real people: see docs/going-live.md
 DOMAIN=
-MAIL_URL=
-MAIL_FROM=
-CONTACT=
+MAIL_URL=$mail
+MAIL_FROM=${mail:+$(used api MAIL_FROM)}
+CONTACT=$(used api CONTACT)
 END
   if [ -n "$db" ]; then echo "Found an earlier Sherlost. Its data stays."; else echo "Made new secrets in .env"; fi
 fi

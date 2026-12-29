@@ -41,7 +41,7 @@ A place chooses whom it trusts. A university can say that only confirmed address
 
 ## The photos: a waiting line and as many workers as needed
 
-Looking at a photo takes about a second of calculating, saving it takes milliseconds. So the web app only puts a job in the line. A busy hour makes the line longer, not the website slower.
+Looking at a photo takes one or two seconds of calculating, saving it takes milliseconds. So the web app only puts a job in the line. A busy hour makes the line longer, not the website slower.
 
 - There are three lines. Work that somebody is waiting for goes first, and the slow second look comes after it. Mail has its own line, so a slow mail server never holds up a photo.
 - A worker shows a sign of life every 20 seconds. When it stops halfway, another one takes over its job after a minute. Every step can be repeated without harm.
@@ -49,7 +49,7 @@ Looking at a photo takes about a second of calculating, saving it takes millisec
 - A job that fails four times is put aside, so it cannot block the rest.
 - On Kubernetes the length of the line decides how many workers there are.
 
-*Limit:* one photo is always looked at by one worker, so the first answer never comes faster than about a second.
+*Limit:* one photo is always looked at by one worker, so the first answer never comes faster than that.
 
 ## Searching: not everything with everything
 
@@ -83,6 +83,15 @@ Nothing is stored inside the web app or a worker. Stop one, start another: they 
 | `deploy/chart` | the same on Kubernetes, with automatic scaling |
 | `deploy/tofu` | the cluster itself, with OpenTofu |
 | `.github/workflows` | tests, building the images for Intel and Arm, and a rehearsal of all of the above |
+
+## Tested by breaking it
+
+`tools/rehearsal.py` lets twenty people click around while photos come in. Meanwhile a web copy and a worker are killed and the waiting line disappears for four seconds. GitHub does that after every change:
+
+| | Clicks | Without an answer | Photos on the shelf | 95% of the answers within |
+| --- | --- | --- | --- | --- |
+| One computer with Docker (Arm, 2 processors) | 5,531 | 0 | 20 of 20 | 45 ms |
+| Kubernetes, also with an update to a new version (Intel, 2 processors) | 4,677 | 0 | 20 of 20 | 130 ms |
 
 ## Beyond technology
 

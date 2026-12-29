@@ -59,6 +59,13 @@ jobs:
         run: |
           docker compose stop && sh start.sh
           for _ in $(seq 30); do docker compose logs demo | grep -q "nothing to add" && exit 0; sleep 1; done; exit 1
+      - name: Start a newer version from another folder, and keep everything
+        run: |
+          sed -i 's/^GOOGLE_CLIENT_ID=.*/GOOGLE_CLIENT_ID=test/; s/^GOOGLE_CLIENT_SECRET=.*/GOOGLE_CLIENT_SECRET=test/' .env && sh start.sh > /dev/null
+          git worktree add ../newer && cd ../newer && sh start.sh | tee /tmp/started
+          grep "Its data stays" /tmp/started && grep "localhost:8080" /tmp/started && grep "localhost:8025" /tmp/started
+          test -f models/photo.onnx && diff <(sort .env) <(sort ../sherlost/.env)
+          for _ in $(seq 30); do docker compose logs demo | grep -q "nothing to add" && exit 0; sleep 1; done; exit 1
       - name: Start it the way a server would, with https and without the demo
         run: |
           sed -i 's/^DOMAIN=.*/DOMAIN=localhost/; s/^MAIL_URL=.*/MAIL_URL=smtp:\/\/mail.example.org/; s/^MAIL_FROM=.*/MAIL_FROM=test@example.org/; s/^CONTACT=.*/CONTACT=test@example.org/' .env
