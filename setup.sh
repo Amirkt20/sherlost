@@ -14,24 +14,37 @@ ask_secret() { # what you type or paste stays invisible
   echo
 }
 
+domain=$(value DOMAIN)
 echo
 echo "Press Enter to skip a question."
 echo
-echo "1. Google, so people can sign in with their Gmail account"
-echo "   Make a key at https://console.cloud.google.com/auth/clients (docs/google.md shows how)."
-echo "   Redirect address for the key: http://localhost:$(value PORT)/v1/signin/google/back"
-ask "Client ID"
-if [ -n "$answer" ]; then
-  case $answer in *.apps.googleusercontent.com) ;; *) echo "   That does not look like one. It ends with .apps.googleusercontent.com, so nothing changed."; answer="" ;; esac
-fi
-if [ -n "$answer" ]; then
-  id=$answer
-  ask_secret "Client secret"
-  if [ -n "$answer" ]; then keep GOOGLE_CLIENT_ID "$id"; keep GOOGLE_CLIENT_SECRET "$answer"; echo "   Saved."; fi
-fi
+echo "1. An address of its own"
+echo "   Only for a server that is always on, with a domain name that points to it. On your own computer, press Enter."
+ask "Domain name${domain:+, now $domain}"
+answer=$(echo "$answer" | sed 's#^[a-z]*://##; s#/.*##')
+case $answer in
+  "") ;;
+  *.*) domain=$answer ;;
+  *) echo "   That is not a domain name. It looks like lost.example.org, so nothing changed." ;;
+esac
 
 echo
-echo "2. Real mail, sent from your own address"
+echo "2. Google, so people can sign in with their Gmail account"
+echo "   Make a key at https://console.cloud.google.com/auth/clients (docs/google.md shows how)."
+if [ -n "$domain" ]; then here="https://$domain"; else here="http://localhost:$(value PORT)"; fi
+echo "   Redirect address for the key: $here/v1/signin/google/back"
+ask "Client ID"
+case $answer in
+  "") ;;
+  *.apps.googleusercontent.com)
+    id=$answer
+    ask_secret "Client secret"
+    if [ -n "$answer" ]; then keep GOOGLE_CLIENT_ID "$id"; keep GOOGLE_CLIENT_SECRET "$answer"; echo "   Saved."; fi ;;
+  *) echo "   That does not look like one. It ends with .apps.googleusercontent.com, so nothing changed." ;;
+esac
+
+echo
+echo "3. Real mail, sent from your own address"
 echo "   With Gmail, first make an app password at https://myaccount.google.com/apppasswords"
 ask "Your e-mail address"
 if [ -n "$answer" ]; then
@@ -50,9 +63,14 @@ if [ -n "$answer" ]; then
   fi
 fi
 
-if [ "$(value DEMO)" != 0 ]; then
+if [ -n "$domain" ]; then # there the demo is always off
+  case $(value MAIL_URL) in
+    "" | off) echo; echo "On its own address Sherlost needs real mail, or nobody can choose a new password. So the address is not saved yet." ;;
+    *) keep DOMAIN "$domain" ;;
+  esac
+elif [ "$(value DEMO)" != 0 ]; then
   echo
-  echo "3. The demo"
+  echo "4. The demo"
   echo "   Its people have a public password. For real use, they and their things have to go."
   ask "Take the demo away? Type yes or no"
   case $answer in y | Y | yes | Yes | YES) keep DEMO 0; echo "   It goes away now." ;; esac

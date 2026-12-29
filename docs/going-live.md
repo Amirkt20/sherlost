@@ -32,16 +32,7 @@ You need a small server (2 processors, 4 GB of memory, Docker), and a domain nam
 
 ```bash
 git clone https://github.com/Amirkt20/sherlost.git && cd sherlost
-sh start.sh      # makes .env
-```
-
-Fill in these lines in `.env` and run `sh start.sh` once more:
-
-```
-DOMAIN=lost.example.org
-MAIL_URL=smtps://...
-MAIL_FROM=Sherlost <lost@example.org>
-CONTACT=lost@example.org
+sh setup.sh      # the first question is about your domain name
 ```
 
 This switches the demo off, removes the demo people, and gets a certificate for https by itself. Ports 80 and 443 have to be open. Nothing else is reachable from outside.

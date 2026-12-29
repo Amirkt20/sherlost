@@ -77,7 +77,10 @@ esac
 
 domain=$(value DOMAIN)
 if [ -n "$domain" ]; then # on a server, see docs/going-live.md
-  grep -q '^COMPOSE_FILE=' .env || echo "COMPOSE_FILE=docker-compose.yml:docker-compose.live.yml" >> .env
+  if ! grep -q '^COMPOSE_FILE=' .env; then
+    docker compose --profile share down # the network changes too. The data stays
+    echo "COMPOSE_FILE=docker-compose.yml:docker-compose.live.yml" >> .env
+  fi
   parts="https worker"
 else
   parts="front worker mailbox"

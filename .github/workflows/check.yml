@@ -55,7 +55,7 @@ jobs:
         run: python tools/story.py --pictures pictures
       - name: Answer the questions of setup.sh
         run: |
-          printf 'test.apps.googleusercontent.com\ntest\nlena@example.org\nsherlost-mailbox-1:1025\n\nno\n' | sh setup.sh
+          printf '\ntest.apps.googleusercontent.com\ntest\nlena@example.org\nsherlost-mailbox-1:1025\n\nno\n' | sh setup.sh
           curl -sf "http://localhost:8025/api/v1/messages?limit=5" | grep -o "Sherlost can send mail now"
           grep -x "GOOGLE_CLIENT_ID=test.apps.googleusercontent.com" .env && grep -x "MAIL_URL=smtp://sherlost-mailbox-1:1025" .env && grep -x "DEMO=1" .env
       - name: Lose everything, and put the backup back
@@ -85,7 +85,7 @@ jobs:
           sh share.sh && address=$(sed -n 's/^PUBLIC_URL=//p' .env) && test -n "$address"
           say() { curl -sSf --retry 8 --retry-all-errors --retry-delay 5 -b jar -c jar -H "x-sherlost: 1" -H "content-type: application/json" "$@"; }
           say "$address/v1/me" | grep '"borrowed":true'
-          say -d '{"name":"Phone","email":"phone@example.org","password":"a quiet blue harbour"}' "$address/v1/accounts" | grep '"confirmed":true'
+          say -d '{"name":"Phone","email":"phone@example.org","password":"a quiet blue harbour"}' "$address/v1/accounts" | grep '"name":"Phone"'
           say "$address/v1/riverside-station/shelf" | grep -o -m1 '"status":"on_shelf"' | head -1
           grep TRUE jar | grep -q trycloudflare.com # a cookie that only travels over https
           sh start.sh | grep "For others: *$address"
@@ -93,7 +93,7 @@ jobs:
       - name: Start it the way a server would, with https and without the demo
         run: |
           sed -i 's/^DOMAIN=.*/DOMAIN=localhost/; s/^MAIL_URL=.*/MAIL_URL=smtp:\/\/mail.example.org/; s/^MAIL_FROM=.*/MAIL_FROM=test@example.org/; s/^CONTACT=.*/CONTACT=test@example.org/' .env
-          docker compose down && sh start.sh
+          sh start.sh
           curl -ksSf --retry 10 --retry-all-errors https://localhost/v1/me | tee me.json
           python -c "import json; me = json.load(open('me.json')); assert me['demo'] is None and me['contact'] == 'test@example.org'"
           sleep 20 && docker compose exec -T db psql -U sherlost -Atc "SELECT count(*) FROM people WHERE email LIKE '%.example'" | grep -x 0

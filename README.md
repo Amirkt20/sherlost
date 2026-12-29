@@ -2,15 +2,9 @@
 
 **Lost and found that recognises things by looking at them.**
 
+<img src="docs/phone.webp" align="right" width="250" alt="On a phone: an old photo of a blue backpack, the same backpack on the shelf with lines between equal details, and the code to collect it">
+
 Somebody finds a backpack and takes one photo. You lost a backpack and show an old picture of it. Sherlost compares the two, shows you *why* it thinks they are the same, asks a question that only the owner can answer, and gives you a code to collect it.
-
-![The start page](docs/start.jpg)
-
-| The shelf of a station | Why it is the same backpack |
-| --- | --- |
-| ![The shelf](docs/shelf.jpg) | ![A match with the details that both photos share](docs/match.jpg) |
-
-## What it does
 
 - **For somebody who lost something:** one old photo or a description is enough. A mail follows when it turns up, today or in three weeks.
 - **For somebody who found something:** take one photo. Sherlost cuts the thing out, names it, and hides the printed words and the room behind it.
@@ -18,6 +12,12 @@ Somebody finds a backpack and takes one photo. You lost a backpack and show an o
 - **For a station, school, gym or festival:** open your own place in two minutes, invite your colleagues, and hang up the poster with the QR code.
 
 Everybody signs in with an e-mail address and a password, or with Google.
+
+<br clear="right">
+
+| The shelf of a station | Why it is the same backpack |
+| --- | --- |
+| ![The shelf](docs/shelf.jpg) | ![A match with the details that both photos share](docs/match.jpg) |
 
 ## Start it
 
@@ -36,7 +36,7 @@ Make an account, open your own place, and a guide walks you through it once: som
 | Type this | And then |
 | --- | --- |
 | `sh share.sh` | Phones and friends can open it too. You get a public https address and a code to scan, for as long as you want. `sh share.sh stop` ends it. |
-| `sh setup.sh` | People can sign in with Google, and mails really go out. It asks for the keys, tries them, and saves them. |
+| `sh setup.sh` | People can sign in with Google, and mails really go out. It asks for the keys, sends you a mail to see whether that works, and saves them. |
 | `sh backup.sh` | Everything is in one file. `sh backup.sh restore <file>` puts it back. |
 | `docker compose stop` | It rests. `sh start.sh` wakes it up again, with everything as it was. |
 | `docker compose down -v` | Everything in it is gone, and `sh start.sh` begins with an empty shelf. |
