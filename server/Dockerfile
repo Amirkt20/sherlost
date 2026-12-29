@@ -5,9 +5,9 @@ FROM python:3.13-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore
 WORKDIR /app
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin sherlost
-COPY server/requirements requirements
 
 FROM base AS api
+COPY server/requirements/api.txt requirements/
 RUN pip install -r requirements/api.txt
 COPY server/migrations migrations
 COPY server/sherlost sherlost
@@ -31,6 +31,7 @@ RUN python build_models.py /models
 
 FROM base AS worker
 ENV ORT_DISABLE_TELEMETRY=1
+COPY server/requirements/api.txt server/requirements/worker.txt requirements/
 RUN pip install -r requirements/worker.txt && pip install --no-deps rapidocr-onnxruntime==1.2.3
 COPY --from=models /models models
 COPY server/migrations migrations

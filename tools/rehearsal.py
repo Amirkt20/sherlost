@@ -79,12 +79,18 @@ class Cluster(Compose):
 
     def more_copies(self) -> str:
         """Nobody asks for them here. Kubernetes has to see by itself that the line is long."""
-        until = time.time() + 150
-        while (n := int(sh("kubectl", "get", "deployment/sherlost-worker", "-o", "jsonpath={.status.readyReplicas}") or 0)) < 2:
+        first, until = self.workers(), time.time() + 150
+        if first > 1:
+            return f"there are {first} workers already, because the photos of the demo came in a moment ago"
+        while (n := self.workers()) < 2:
             if time.time() > until:
                 raise SystemExit("The line is long, but no extra worker came.")
             time.sleep(1)
         return f"the line became long, and Kubernetes started more workers by itself: {n} are working now"
+
+    @staticmethod
+    def workers() -> int:
+        return int(sh("kubectl", "get", "deployment/sherlost-worker", "-o", "jsonpath={.status.readyReplicas}") or 0)
 
     def kill(self, what: str):
         pod = sh("kubectl", "get", "pods", "-l", f"app.kubernetes.io/component={what}", "--field-selector=status.phase=Running", "-o", "name").split()[0]

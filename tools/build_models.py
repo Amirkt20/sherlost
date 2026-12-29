@@ -20,6 +20,7 @@ import numpy as np
 import onnx
 from onnx import TensorProto, helper, numpy_helper
 
+RECIPE = "1"  # one higher when the two encoders have to be built in another way
 OPENCLIP = "https://github.com/mlfoundations/open_clip/releases/download/v0.2-weights/vit_b_16-laion400m_e32-55e67d44.pt"
 U2NETP = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx"
 DISK = "https://github.com/fabio-sim/LightGlue-ONNX/releases/download/v1.0.0/disk.onnx"
@@ -210,7 +211,9 @@ def main(out: Path):
     fetch(DISK, out / "details.onnx")  # finds small details on it
     fetch(LIGHTGLUE, out / "pairs.onnx")  # pairs the details of two photos
     fetch(BPE, out / "bpe.txt.gz")
-    if (out / "photo.onnx").exists() and (out / "text.onnx").exists():
+    recipe = out / "recipe.txt"
+    made_with = recipe.read_text() if recipe.exists() else "1"  # the first ones had no note yet
+    if (out / "photo.onnx").exists() and (out / "text.onnx").exists() and made_with == RECIPE:
         print("models are ready")
         return
     sd = read_checkpoint(fetch(OPENCLIP, out / "openclip.pt"))
@@ -218,6 +221,7 @@ def main(out: Path):
         onnx.save(build(sd), out / f"{name}.onnx")
         print(f"{name}.onnx  {(out / f'{name}.onnx').stat().st_size / 1e6:.0f} MB", flush=True)
     (out / "openclip.pt").unlink()
+    recipe.write_text(RECIPE)
 
 
 if __name__ == "__main__":

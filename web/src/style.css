@@ -131,7 +131,7 @@ small { font-size: 0.86em; }
 main.narrow, main.report, main.desk, main.numbers { width: 100%; margin: 0 auto; padding: clamp(24px, 4vw, 46px) clamp(16px, 4vw, 32px) 80px; display: grid; gap: 26px; align-content: start; }
 main.narrow { max-width: 720px; }
 main.report { max-width: 1060px; }
-main.desk { max-width: 1260px; gap: 34px; }
+main.desk { max-width: 1320px; gap: 34px; padding-inline: clamp(16px, 4vw, 48px); }
 main.numbers { max-width: 1060px; gap: 40px; }
 main section { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .back { margin-bottom: -12px; }

@@ -67,6 +67,13 @@ else
   parts="front worker mailbox"
 fi
 
+# Making the models takes minutes and a lot of downloading, so they are taken over from an earlier start.
+if [ ! -d models ] && docker image inspect sherlost/worker >/dev/null 2>&1; then
+  old=$(docker create sherlost/worker)
+  mkdir -p models.part && docker cp "$old:/app/models/." models.part >/dev/null 2>&1 && mv models.part models
+  docker rm "$old" >/dev/null; rm -rf models.part
+fi
+
 echo "Building and starting. The first time it downloads a little over 1 GB and takes a few minutes."
 # shellcheck disable=SC2086 # the parts are separate words
 if ! docker compose up -d --build --wait --wait-timeout 300 $parts || ! docker compose up -d --build demo; then
