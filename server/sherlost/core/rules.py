@@ -9,7 +9,7 @@ from difflib import SequenceMatcher
 
 from .things import Org, Verdict
 
-STRONG_DETAILS = 25
+STRONG_DETAILS = 30  # shared details. In the tests, different things never had more than 23
 
 
 @dataclass(frozen=True)

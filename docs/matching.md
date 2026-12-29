@@ -34,13 +34,13 @@ Measured on 20 photos of 10 things, before the larger test:
 | Two different things | 99% below 0.60, the highest 0.87 |
 
 - `core/rules.py` turns this into a certainty. Around 0.80 it is a coin toss, and the kind, the colour, shared words and the second look move it.
-- The second look counts small details that both photos share in the same arrangement. Two photos of the same thing share 25 or more in 56% of the pairs, up to 699, and often none when they show different sides. The most similar *wrong* thing never shared more than 23, in 107 tries. So 25 or more is strong evidence, and fewer says nothing.
+- The second look counts small details that both photos share in the same arrangement. Two photos of the same thing share 30 or more in 53% of the pairs, up to 699, and often none when they show different sides. The most similar *wrong* thing never shared more than 23, in 107 tries. So 30 or more is strong evidence, and fewer says nothing.
 - A description alone, or a time that does not fit, never makes a match certain.
 - Naming the kind was right for 81% of 1,344 public photos of 21 kinds. The finder can correct it in two taps.
 
 ## Reading words
 
-Every photo is read in four directions, because nobody knows which way up a thing lies. The word on the backpack of the demo is read right in each of them. Small, curved or handwritten words are often missed. Then the word is not hidden either, which is why a claim is only approved by itself when the owner's own photo shows a word that we did hide.
+Every photo is read in four directions, because nobody knows which way up a thing lies. The word on the backpack of the demo is found in each of them. Small, curved or handwritten words are often missed. Then the word is not hidden either, which is why a claim is only approved by itself when the owner's own photo shows a word that we did hide.
 
 ## Try it yourself
 

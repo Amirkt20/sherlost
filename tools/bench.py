@@ -17,6 +17,7 @@ import numpy as np
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "server"))
 
+from sherlost.core.rules import STRONG_DETAILS  # noqa: E402
 from sherlost.vision import Eyes  # noqa: E402
 from sherlost.vision.photo import NotAPhoto, open_photo  # noqa: E402
 
@@ -88,7 +89,7 @@ def main():
     same = sorted((len(eyes.evidence(exhibit(paths[i]), exhibit(paths[j]))) for i, j in pairs if i < j), reverse=True)
     closest = [(paths + other_paths)[int(np.argmax(np.concatenate([np.where(owner == owner[i], -1, alike[i]), far[i]])))] for i in range(len(paths))]
     different = sorted((len(eyes.evidence(exhibit(path), exhibit(close))) for path, close in zip(paths, closest)), reverse=True)
-    print(f"second look: the same thing shares 25 details or more in {100 * np.mean(np.array(same) >= 25):.0f}% of {len(same)} pairs, at most {same[0]}")
+    print(f"second look: the same thing shares {STRONG_DETAILS} details or more in {100 * np.mean(np.array(same) >= STRONG_DETAILS):.0f}% of {len(same)} pairs, at most {same[0]}")
     print(f"second look at the most similar wrong thing: at most {different[:5]} shared details in {len(different)} pairs")
 
 

@@ -9,6 +9,7 @@ import onnxruntime as ort
 from PIL import Image
 
 from ..core.kinds import KINDS, PRIVATE, RISKY
+from ..core.rules import STRONG_DETAILS
 from .clip import Clip, unit
 from .cutout import Cutout, clean_edge
 from .evidence import Details, Detective
@@ -16,7 +17,6 @@ from .looks import colours
 from .photo import bounds, relight, square_on_grey
 from .words import Reader, Word
 
-STRONG = 25  # shared details that different objects never reached in the tests: their most was 16
 ASK = ("a photo of {}", "{} on a plain grey background", "a close-up photo of {}")
 
 
@@ -84,7 +84,7 @@ class Eyes:
         for turn in np.argsort(-(two.turns @ one.turns[0]))[:2]:
             found = self.detective.compare(self._details(one, 0), self._details(two, int(turn)))
             best = max(best, found, key=len)
-            if len(best) >= STRONG:
+            if len(best) >= STRONG_DETAILS:
                 break
         return best
 

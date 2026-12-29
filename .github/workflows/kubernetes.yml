@@ -3,7 +3,7 @@ name: Kubernetes
 
 on:
   push:
-    branches: [main, kubernetes]
+    branches: [main]
     paths: [deploy/**, server/**, web/**, tools/**, .github/workflows/kubernetes.yml]
   workflow_dispatch:
 

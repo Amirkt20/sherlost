@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from sherlost.core.rules import STRONG_DETAILS, alike
+
 ROOT = Path(__file__).parents[2]
 MODELS = Path(os.getenv("MODELS_DIR", ROOT / "models"))
 FOUND = sorted((ROOT / "demo" / "found").glob("*.jpg"))
@@ -38,27 +40,27 @@ def test_the_room_is_left_out(seen):
         assert 0.01 < (sight.alpha > 110).mean() < 0.95 and sum(c < 110 for c in corners) >= 2
 
 
-def has(sight, word):
-    return any(word in w.lower() for w in sight.text)
+def has(words, word):
+    return any(alike(word, w) for w in words)  # one wrong letter is fine, because the app compares words like this too
 
 
 def test_it_reads_words_in_any_direction(eyes, seen):
-    assert has(seen["found", "blue-backpack"][1], "jansport") and has(seen["found", "alarm-clock"][1], "crosley")
+    assert has(seen["found", "blue-backpack"][1].text, "jansport") and has(seen["found", "alarm-clock"][1].text, "crosley")
     for turn in (90, 180, 270):  # a phone does not care how you hold it
-        assert has(eyes.see(seen["found", "blue-backpack"][0].rotate(turn, expand=True)), "jansport"), turn
+        assert has(eyes.see(seen["found", "blue-backpack"][0].rotate(turn, expand=True)).text, "jansport"), turn
 
 
 def test_words_are_really_gone_from_the_public_picture(eyes, seen):
     photo, sight = seen["found", "blue-backpack"]
     public = eyes.cut(photo, sight, hide_words=True).convert("RGB")
     again = eyes.reader(np.asarray(public), np.full(public.size[::-1], 255, np.uint8))
-    assert not any("jansport" in w.text.lower() for w in again)
+    assert not has([w.text for w in again], "jansport")
 
 
 def test_the_second_look_tells_same_from_different(eyes, seen):
     show = lambda side, name: eyes.exhibit(seen[side, name][0])
-    assert len(eyes.evidence(show("lost", "blue-backpack"), show("found", "blue-backpack"))) >= 25
-    assert len(eyes.evidence(show("lost", "blue-backpack"), show("found", "red-backpack"))) < 25
+    assert len(eyes.evidence(show("lost", "blue-backpack"), show("found", "blue-backpack"))) >= STRONG_DETAILS
+    assert len(eyes.evidence(show("lost", "blue-backpack"), show("found", "red-backpack"))) < STRONG_DETAILS
 
 
 def test_words_find_things(eyes, seen):
