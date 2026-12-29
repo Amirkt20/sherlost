@@ -22,7 +22,7 @@ After half a minute you have a public https address, such as `https://some-rando
 sh setup.sh
 ```
 
-It asks for a key from Google ([how to get one](google.md)) and for an e-mail address to send from. For Gmail you need an [app password](https://myaccount.google.com/apppasswords), not your own password. It sends you a mail to see whether it works, and only then saves it.
+It asks for a key from Google ([how to get one](google.md)) and for an e-mail address to send from. For Gmail you need an [app password](https://support.google.com/accounts/answer/185833), not your own password. Google only gives one when 2-Step Verification is on. It sends you a mail to see whether it works, and only then saves it.
 
 Gmail is fine for a small place. A larger one needs a mail service and its own domain, or the mails end up as spam.
 

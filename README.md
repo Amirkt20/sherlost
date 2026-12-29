@@ -104,7 +104,9 @@ cd server && SECRET_KEY=$(openssl rand -hex 32) python -m pytest
 
 The tests need PostgreSQL, Redis and Qdrant on their usual ports. The tests with the real models are skipped when the models are missing.
 
-GitHub does this after every change. It also starts the whole app like on a laptop, plays the story from signing up to collecting in a real browser, kills parts of it while people are clicking, loses all data and puts a backup back, and does most of it once more on a Kubernetes cluster. A new version tag then becomes a release with ready images for Intel and Arm.
+GitHub does this after every change. It also starts the whole app like on a laptop, plays the story from signing up to collecting in a real browser, kills parts of it while people are clicking, loses all data and puts a backup back, and does most of it once more on a Kubernetes cluster.
+
+For a new version, raise the number in `server/pyproject.toml`, `web/package.json` and `deploy/chart/Chart.yaml`, write in `CHANGELOG.md` what is new, and [publish a release](https://github.com/Amirkt20/sherlost/releases/new) with that number as its tag, such as `v1.0.0`. GitHub adds the notes, a file to download, and images for Intel and Arm.
 
 | Folder | What is in it |
 | --- | --- |
