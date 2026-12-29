@@ -43,14 +43,16 @@ class Visitor:
 
 class SignIn:
     def __init__(self, s: Settings, http: httpx.AsyncClient, passport: Passport):
-        self.http, self.passport, self.url = http, passport, s.url
+        self.http, self.passport = http, passport
         known = [Provider("google", "Google", GOOGLE, s.google_id, s.google_secret), Provider("sso", s.sso_name or "your organisation", s.sso_issuer, s.sso_id, s.sso_secret)]
         self.providers = {p.id: p for p in known if p.issuer and p.client and p.secret}
         self._facts: dict[str, tuple[float, dict]] = {}
         self._keys: dict[str, tuple[float, dict]] = {}
 
-    def back(self, id: str) -> str:
-        return f"{self.url}/v1/signin/{id}/back"
+    @staticmethod
+    def back(id: str, door: str) -> str:
+        """Where the provider sends people back to. It has to know this address beforehand."""
+        return f"{door}/v1/signin/{id}/back"
 
     def _provider(self, id: str) -> Provider:
         if id not in self.providers:
@@ -65,24 +67,24 @@ class SignIn:
             self._facts[p.id] = (time.monotonic() + 3600, facts)
         return facts
 
-    async def start(self, id: str, then: str) -> tuple[str, str]:
+    async def start(self, id: str, door: str, then: str) -> tuple[str, str]:
         """The address to send the person to, and a note for their browser that proves later that they started here."""
         p = self._provider(id)
         about = await self._about(p)
         state, nonce, verifier = (secrets.token_urlsafe(24) for _ in range(3))
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
         query = urlencode({
-            "client_id": p.client, "redirect_uri": self.back(id), "response_type": "code", "scope": "openid email profile", "state": state, "nonce": nonce,
+            "client_id": p.client, "redirect_uri": self.back(id, door), "response_type": "code", "scope": "openid email profile", "state": state, "nonce": nonce,
             "code_challenge": challenge, "code_challenge_method": "S256", "prompt": "select_account"})
         return f"{about['authorization_endpoint']}?{query}", self.passport.note("signin", MINUTES * 60, provider=id, state=state, nonce=nonce, verifier=verifier, then=then)
 
-    async def finish(self, id: str, code: str, state: str, note: str) -> tuple[Visitor, str]:
+    async def finish(self, id: str, door: str, code: str, state: str, note: str) -> tuple[Visitor, str]:
         p, started = self._provider(id), self.passport.read_note(note, "signin")
         if not started or started["provider"] != id or not secrets.compare_digest(started["state"], state):
             raise NotAllowed("This took too long, or it was started in another browser. Please try again.")
         about = await self._about(p)
         answer = await self.http.post(about["token_endpoint"], data={
-            "grant_type": "authorization_code", "code": code, "redirect_uri": self.back(id),
+            "grant_type": "authorization_code", "code": code, "redirect_uri": self.back(id, door),
             "client_id": p.client, "client_secret": p.secret, "code_verifier": started["verifier"]})
         if answer.status_code != 200:
             raise NotAllowed(SORRY)

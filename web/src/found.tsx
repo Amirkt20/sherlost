@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { api, type Item, newId, shrink } from "./api";
 import { localTime, nameOf, useAction, useData, useOrg, useSession } from "./data";
+import { useSample } from "./guide";
 import { DeskFacts } from "./panels";
 import { Button, Field, Looking, Tag, Thing, tint, Trouble } from "./parts";
 import { PhotoInput } from "./photo";
@@ -10,7 +11,8 @@ import { BackToShelf } from "./shelf";
 export function FoundPage() {
   const org = useOrg();
   const [files, setFiles] = useState<File[]>([]);
-  const [place, setPlace] = useState("");
+  const trying = useSample("found", (f) => setFiles([f]));
+  const [place, setPlace] = useState(trying || org.places.length === 1 ? org.places[0].id : ""); // no question when there is only one answer
   const [at, setAt] = useState(localTime());
   const [note, setNote] = useState("");
   const [id, setId] = useState(newId);

@@ -2,6 +2,7 @@
 # Starts Sherlost on this computer. Run it again at any time: it keeps your data and your secrets.
 set -eu
 cd "$(dirname "$0")"
+. tools/settings.sh
 
 if ! docker info >/dev/null 2>&1; then
   echo "Docker is not running. Start Docker Desktop, or with Colima:"
@@ -37,7 +38,7 @@ fresh() { od -An -tx1 -N32 /dev/urandom | tr -d ' \n'; }
 if [ ! -f .env ]; then
   key=$(used api SECRET_KEY) db=$(used db POSTGRES_PASSWORD) s3=$(used photos AWS_SECRET_ACCESS_KEY)
   port=$(port_of front 8080) mailbox=$(port_of mailbox 8025) demo=$(used api DEMO) mail=$(used api MAIL_URL)
-  case $mail in *//mailbox:1025) mail="" ;; esac # that is only the test mailbox
+  case $mail in *//mailbox:1025 | off) mail="" ;; esac # the test mailbox, or a time of sharing that is over
   if [ -z "$db" ] && docker volume inspect sherlost_db >/dev/null 2>&1; then
     echo "An earlier Sherlost left its data behind, and only its own .env can open it."
     echo "Copy that file from the old folder to this one. Or start empty, and lose the old data:"
@@ -67,7 +68,14 @@ END
   if [ -n "$db" ]; then echo "Found an earlier Sherlost. Its data stays."; else echo "Made new secrets in .env"; fi
 fi
 
-domain=$(sed -n 's/^DOMAIN=//p' .env | tail -1)
+# The address from share.sh is gone as soon as the tunnel is, and a tunnel from another folder has an address that this one does not know.
+tunnel=$(docker compose --profile share ps --status running -q tunnel 2>/dev/null || true)
+case $(value PUBLIC_URL) in
+  *.trycloudflare.com) if [ -z "$tunnel" ]; then only_here; fi ;;
+  *) if [ -n "$tunnel" ]; then docker compose --profile share rm -sf tunnel; fi ;;
+esac
+
+domain=$(value DOMAIN)
 if [ -n "$domain" ]; then # on a server, see docs/going-live.md
   grep -q '^COMPOSE_FILE=' .env || echo "COMPOSE_FILE=docker-compose.yml:docker-compose.live.yml" >> .env
   parts="https worker"
@@ -90,10 +98,19 @@ if ! docker compose up -d --build --wait --wait-timeout 300 $parts || ! docker c
   exit 1
 fi
 echo
+echo "Sherlost $(sed -n 's/^version = "\(.*\)"/\1/p' server/pyproject.toml) is ready."
 if [ -n "$domain" ]; then
-  echo "Sherlost is ready:  https://$domain"
+  echo "Open it at:         https://$domain"
 else
-  echo "Sherlost is ready:  http://localhost:$(docker compose port front 8080 | sed 's/.*://')"
-  echo "Its test mailbox:   http://localhost:$(docker compose port mailbox 8025 | sed 's/.*://')"
+  here="http://localhost:$(docker compose port front 8080 | sed 's/.*://')"
+  echo "Open it at:         $here"
+  if [ -n "$(value PUBLIC_URL)" ]; then echo "For others:         $(value PUBLIC_URL)"; fi
+  if [ -z "$(value MAIL_URL)" ]; then echo "Its test mailbox:   http://localhost:$(docker compose port mailbox 8025 | sed 's/.*://')"; fi
+  echo
+  echo "What you can do next:"
+  echo "  sh share.sh      open it on your phone, and let friends try it"
+  echo "  sh setup.sh      sign in with Google, and send real mail"
+  echo "  sh backup.sh     keep a copy of everything"
+  if [ -z "${CALLED:-}" ]; then show "$here"; fi
 fi
-echo "Stop it with:       docker compose stop"
+echo "Stop it with:  docker compose stop"

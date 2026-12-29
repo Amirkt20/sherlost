@@ -28,7 +28,7 @@ export type Place = {
 export type FrontDoor = Place & { waiting: number; role: Role | null };
 export type Account = { id: string; name: string; email: string; confirmed: boolean; mails: boolean; has_password: boolean };
 export type Me = {
-  person: Account | null; work: { id: string; name: string; role: Role }[]; providers: { id: string; name: string }[]; mail: boolean; mailbox: string | null; contact: string | null;
+  url: string; borrowed: boolean; person: Account | null; work: { id: string; name: string; role: Role }[]; providers: { id: string; name: string }[]; mail: boolean; mailbox: string | null; contact: string | null;
   demo: { password: string; people: { name: string; email: string; about: string }[] } | null; kinds: string[]; colours: string[];
 };
 export type Colleague = { id: string; name: string; email: string; role: Role; since: string };

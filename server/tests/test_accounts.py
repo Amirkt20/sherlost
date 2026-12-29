@@ -264,3 +264,34 @@ async def test_the_demo_accounts_belong_to_everybody_and_leave_with_the_demo(wor
     assert (await browser.get("/v1/places/demo-station")).status_code == 404 and (await browser.get("/v1/places/demo-museum")).status_code == 200
     assert [s["email"] for s in await world.x.people.staff(await world.x.store.org("demo-museum"))] == ["kees@example.org"]
     await world.work()
+
+
+async def test_a_shared_laptop_answers_at_two_addresses(world, browser):
+    """Phones come in through the public address, and the owner of the laptop still uses localhost."""
+    from dataclasses import replace
+
+    from sherlost.infra.signin import Provider
+
+    settings, providers = world.x.settings, world.x.signin.providers
+    here, away = {"host": "localhost:8080"}, {"host": "some-words.trycloudflare.com"}
+    try:
+        world.x.settings = replace(settings, url="https://some-words.trycloudflare.com")
+        world.x.signin.providers = {"google": Provider("google", "Google", "https://accounts.google.com", "id", "secret")}
+        new = {"name": "Phone", "email": "phone@example.org", "password": GOOD}
+        cookie = (await browser.post("/v1/accounts", json=new, headers=away)).headers["set-cookie"]
+        assert "Secure" in cookie
+        cookie = (await browser.post("/v1/session", json={"email": new["email"], "password": GOOD}, headers=here)).headers["set-cookie"]
+        assert "Secure" not in cookie  # Safari would throw it away, because localhost has no https
+        away, here = (await browser.get("/v1/me", headers=away)).json(), (await browser.get("/v1/me", headers=here)).json()
+        assert away["borrowed"] and away["url"] == here["url"] == "https://some-words.trycloudflare.com"
+        assert away["providers"] == [] and [p["id"] for p in here["providers"]] == ["google"]  # Google does not know the borrowed address
+    finally:
+        world.x.settings, world.x.signin.providers = settings, providers
+
+
+def test_a_mail_setting_is_made_from_plain_answers():
+    from sherlost.setup import setting
+
+    assert setting("smtp.gmail.com:465", "ada@gmail.com", "abcd efgh\u00a0ijkl mnop") == "smtps://ada%40gmail.com:abcdefghijklmnop@smtp.gmail.com:465"
+    assert setting("mail.example.org:587", "ada", "a$b#c/d") == "smtp://ada:a%24b%23c%2Fd@mail.example.org:587"
+    assert setting("smtp.example.org", "ada@example.org", "") == "smtps://smtp.example.org:465"

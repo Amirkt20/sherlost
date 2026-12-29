@@ -10,6 +10,9 @@ spec:
     metadata: { labels: {{ include "labels" (dict "root" . "part" "demo") }} }
     spec:
       automountServiceAccountToken: false
+      {{- with .Values.images.pullSecret }}
+      imagePullSecrets: [{ name: {{ . }} }]
+      {{- end }}
       restartPolicy: OnFailure
       containers:
         - name: demo

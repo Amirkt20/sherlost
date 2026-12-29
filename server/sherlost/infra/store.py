@@ -370,6 +370,16 @@ class Store:
         return {"found": items["found"], "returned": items["returned"], "shelf": items["shelf"], "handed_over": done["n"],
                 "without_desk": done["alone"], "claim_seconds": float(done["claim_seconds"] or 0)}
 
+    async def first_steps(self, org: Org) -> dict | None:
+        """How far the manager of a new place has come with trying it out. Nothing for a place that is already in use."""
+        done = await self.db.shard(org.shard).fetchrow(
+            """SELECT (SELECT count(*) FROM (SELECT 1 FROM items WHERE org=$1 LIMIT 4) few) AS items, EXISTS (SELECT 1 FROM reports WHERE org=$1) AS lost,
+                      EXISTS (SELECT 1 FROM claims WHERE org=$1 AND status IN ('approved','returned')) AS claimed,
+                      EXISTS (SELECT 1 FROM claims WHERE org=$1 AND status='returned') AS returned""", org.id)
+        if done["items"] > 3:
+            return None
+        return {"found": done["items"] > 0, "lost": done["lost"], "claimed": done["claimed"], "returned": done["returned"]}
+
     async def out_of_time(self, org: Org, before: datetime, most=200) -> tuple[list[Item], list[Report]]:
         """What nobody collected in time leaves the shelf. Returns everything old that still has photos, also returned things."""
         db, until = self.db.shard(org.shard), first_id(before)

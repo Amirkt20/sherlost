@@ -17,7 +17,7 @@ from ..core.kinds import COLOURS, KINDS
 from ..core.things import Account, NotAllowed
 from ..core.visitors import PASSWORD, PEOPLE, SHARED
 from ..infra.passport import COOKIE, DAYS
-from .deps import Busy, Guest, Me, Own, Services, X
+from .deps import Busy, Doorway, Guest, Me, Own, Services, X
 from .views import show_item, show_report
 
 accounts = APIRouter(prefix="/v1")
@@ -57,8 +57,9 @@ class Profile(BaseModel):
     mails: bool
 
 
-def let_in(x: Services, response: Response, who: Account):
-    response.set_cookie(COOKIE, x.passport.write(who.id, who.era), max_age=DAYS * 86_400, httponly=True, samesite="lax", secure=x.settings.secure)
+def let_in(x: Services, door: str, response: Response, who: Account):
+    safe = door.startswith("https://")
+    response.set_cookie(COOKIE, x.passport.write(who.id, who.era), max_age=DAYS * 86_400, httponly=True, samesite="lax", secure=safe)
 
 
 def show_account(who: Account) -> dict:
@@ -78,14 +79,16 @@ async def slow_down(x: Services, request: Request, what: str, who: str, most: in
 
 
 @accounts.get("/me")
-async def me(x: X, who: Guest, request: Request, response: Response):
+async def me(x: X, who: Guest, door: Doorway, request: Request, response: Response):
     if who and time.time() - request.state.since > 86_400 and "authorization" not in request.headers:
-        let_in(x, response, who)  # whoever comes back now and then stays signed in
+        let_in(x, door, response, who)  # whoever comes back now and then stays signed in
     places = await asyncio.gather(*(x.store.org(id) for id in who.roles)) if who else []
     return {
         "person": show_account(who) if who else None,
         "work": sorted(({"id": o.id, "name": o.name, "role": who.roles[o.id]} for o in places), key=lambda p: p["name"]),
-        "providers": [{"id": p.id, "name": p.name} for p in x.signin.providers.values()],
+        # Google only sends people back to an address that it knows, and it cannot know one that changes every time.
+        "providers": [{"id": p.id, "name": p.name} for p in x.signin.providers.values() if not x.settings.borrowed or door != x.settings.url],
+        "url": x.settings.url, "borrowed": x.settings.borrowed,
         "mail": bool(x.settings.mail), "mailbox": x.settings.test_mailbox or None, "contact": x.settings.contact or None,
         "demo": {"password": PASSWORD, "people": PEOPLE} if x.settings.demo else None,
         "kinds": sorted(KINDS), "colours": COLOURS,
@@ -93,21 +96,21 @@ async def me(x: X, who: Guest, request: Request, response: Response):
 
 
 @accounts.post("/accounts", status_code=201)
-async def sign_up(body: NewAccount, x: X, request: Request, response: Response):
+async def sign_up(body: NewAccount, x: X, door: Doorway, request: Request, response: Response):
     await slow_down(x, request, "sign-up", "", 200)
     await slow_down(x, request, "sign-up-as", body.email, 10)
     who = await x.people.join(body.name, body.email, body.password)
-    let_in(x, response, who)
+    let_in(x, door, response, who)
     return show_account(who)
 
 
 @accounts.post("/session")
-async def sign_in(body: SignIn, x: X, request: Request, response: Response):
+async def sign_in(body: SignIn, x: X, door: Doorway, request: Request, response: Response):
     await slow_down(x, request, "sign-in", body.email, 10)
     who = await x.people.by_password(body.email, body.password)
     if who is None or who.email in SHARED and not x.settings.demo:
         raise NotAllowed("The e-mail address or the password is not right.")
-    let_in(x, response, who)
+    let_in(x, door, response, who)
     return show_account(who)
 
 
@@ -121,23 +124,23 @@ async def sign_out(response: Response):
 
 
 @accounts.get("/signin/{provider}")
-async def start(provider: str, x: X, then: Annotated[str, Query(max_length=300)] = "/"):
+async def start(provider: str, x: X, door: Doorway, then: Annotated[str, Query(max_length=300)] = "/"):
     try:
-        address, note = await x.signin.start(provider, local(then))
+        address, note = await x.signin.start(provider, door, local(then))
     except (httpx.HTTPError, NotAllowed):
         return RedirectResponse("/signin?problem=" + quote("We cannot reach that service right now. Please try again."), 303)
     away = RedirectResponse(address, 303)
-    away.set_cookie(STARTED, note, max_age=600, httponly=True, samesite="lax", secure=x.settings.secure, path="/v1/signin")
+    away.set_cookie(STARTED, note, max_age=600, httponly=True, samesite="lax", secure=door.startswith("https://"), path="/v1/signin")
     return away
 
 
 @accounts.get("/signin/{provider}/back")
-async def back(provider: str, x: X, code: Annotated[str, Query(max_length=4000)] = "", state: Annotated[str, Query(max_length=200)] = "",
+async def back(provider: str, x: X, door: Doorway, code: Annotated[str, Query(max_length=4000)] = "", state: Annotated[str, Query(max_length=200)] = "",
                note: Annotated[str, Cookie(alias=STARTED)] = ""):
     try:
         if not code:
             raise NotAllowed("You did not finish signing in.")
-        visitor, then = await x.signin.finish(provider, code, state, note)
+        visitor, then = await x.signin.finish(provider, door, code, state, note)
         who = await x.people.by_provider(visitor.issuer, visitor.subject, visitor.email, visitor.name)
     except NotAllowed as error:
         home = RedirectResponse("/signin?problem=" + quote(str(error)), 303)
@@ -145,7 +148,7 @@ async def back(provider: str, x: X, code: Annotated[str, Query(max_length=4000)]
         home = RedirectResponse("/signin?problem=" + quote("We cannot reach that service right now. Please try again."), 303)
     else:
         home = RedirectResponse(then, 303)
-        let_in(x, home, who)
+        let_in(x, door, home, who)
     home.delete_cookie(STARTED, path="/v1/signin")
     return home
 
@@ -180,12 +183,12 @@ async def forgot(body: Address, x: X, request: Request):
 
 
 @accounts.post("/account/reset")
-async def reset(body: Reset, x: X, response: Response):
+async def reset(body: Reset, x: X, door: Doorway, response: Response):
     note = x.passport.read_note(body.token, "reset")
     if not note:
         raise NotAllowed("This link is too old. Ask for a new one.")
     who = await x.people.new_password(UUID(note["sub"]), body.password, era=note["era"], by_mail=True)
-    let_in(x, response, who)
+    let_in(x, door, response, who)
     return show_account(who)
 
 
@@ -198,10 +201,10 @@ async def change(body: Profile, x: X, who: Own):
 
 
 @accounts.put("/account/password")
-async def password(body: NewPassword, x: X, who: Own, request: Request, response: Response):
+async def password(body: NewPassword, x: X, who: Own, door: Doorway, request: Request, response: Response):
     await slow_down(x, request, "password", str(who.id), 10)
     changed = await x.people.new_password(who.id, body.password, old=body.old)
-    let_in(x, response, changed)
+    let_in(x, door, response, changed)
     return show_account(changed)
 
 

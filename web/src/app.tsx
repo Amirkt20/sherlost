@@ -4,6 +4,7 @@ import { AccountPage, ConfirmPage, ForgotPage, JoinPage, ResetPage, SignInPage, 
 import { api, type Me } from "./api";
 import { lastPlace, type Session, SessionContext, useSession } from "./data";
 import { Button, Mark, Trouble } from "./parts";
+import { PhonePage } from "./phone";
 import { PlaceApp } from "./place";
 import { ChoosePage, OpenPage } from "./places";
 import { Missing, Page } from "./top";
@@ -38,6 +39,7 @@ export function App() {
         <Route path="/reset"><ResetPage /></Route>
         <Route path="/confirm"><ConfirmPage /></Route>
         <Route path="/privacy"><PrivacyPage /></Route>
+        <Route path="/phone"><PhonePage /></Route>
         <Route path="/join/:token">{({ token }) => <Private><JoinPage token={token} /></Private>}</Route>
         <Route path="/places"><Private><ChoosePage /></Private></Route>
         <Route path="/places/new"><Private><OpenPage /></Private></Route>

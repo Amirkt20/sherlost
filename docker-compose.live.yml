@@ -28,6 +28,7 @@ services:
   worker: *live
   demo: *live # takes the demo people away, if there are any
   mailbox: { profiles: [laptop] }
+  tunnel: { profiles: [laptop] }
 
 networks:
   default: { ipam: { config: [{ subnet: 172.30.80.0/24 }] } }

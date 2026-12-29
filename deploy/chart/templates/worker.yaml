@@ -16,6 +16,9 @@ spec:
       annotations: {{- include "settings-sum" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
+      {{- with .Values.images.pullSecret }}
+      imagePullSecrets: [{ name: {{ . }} }]
+      {{- end }}
       terminationGracePeriodSeconds: 60 # enough to finish the photo in hand
       {{- include "spread" $me | nindent 6 }}
       containers:

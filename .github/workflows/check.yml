@@ -34,7 +34,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci --no-audit --no-fund && npx tsc --noEmit && npm run build
         working-directory: web
-      - run: shellcheck start.sh
+      - run: shellcheck -x *.sh
 
   app:
     name: The whole app
@@ -53,6 +53,17 @@ jobs:
       - run: pip install httpx playwright && playwright install --with-deps --only-shell chromium
       - name: Play the whole story in a browser
         run: python tools/story.py --pictures pictures
+      - name: Answer the questions of setup.sh
+        run: |
+          printf 'test.apps.googleusercontent.com\ntest\nlena@example.org\nsherlost-mailbox-1:1025\n\nno\n' | sh setup.sh
+          curl -sf "http://localhost:8025/api/v1/messages?limit=5" | grep -o "Sherlost can send mail now"
+          grep -x "GOOGLE_CLIENT_ID=test.apps.googleusercontent.com" .env && grep -x "MAIL_URL=smtp://sherlost-mailbox-1:1025" .env && grep -x "DEMO=1" .env
+      - name: Lose everything, and put the backup back
+        run: |
+          all() { docker compose exec -T db psql -U sherlost -Atc "SELECT (SELECT count(*) FROM items), (SELECT count(*) FROM people), (SELECT count(*) FROM matches)"; curl -sf http://localhost:8080/v1/places/riverside-station; }
+          before=$(all) && echo "$before" && cp .env /tmp/env
+          sh backup.sh && docker compose down -v && rm .env && sh backup.sh restore backup/sherlost-*.tar.gz
+          test "$(all)" = "$before" && cmp .env /tmp/env
       - name: Break things while people use it
         run: python tools/rehearsal.py
       - name: Start it again, and find everything as it was
@@ -61,14 +72,24 @@ jobs:
           for _ in $(seq 30); do docker compose logs demo | grep -q "nothing to add" && exit 0; sleep 1; done; exit 1
       - name: Start a newer version from another folder, and keep everything
         run: |
-          sed -i 's/^GOOGLE_CLIENT_ID=.*/GOOGLE_CLIENT_ID=test/; s/^GOOGLE_CLIENT_SECRET=.*/GOOGLE_CLIENT_SECRET=test/' .env && sh start.sh > /dev/null
           git worktree add ../newer && cd ../newer && sh start.sh | tee /tmp/started
-          grep "Its data stays" /tmp/started && grep "localhost:8080" /tmp/started && grep "localhost:8025" /tmp/started
+          grep "Its data stays" /tmp/started && grep "localhost:8080" /tmp/started
           # The real Google has to be asked in the right way. Without a real key, this is as far as a test can go.
           curl -s -o /dev/null -D - http://localhost:8080/v1/signin/google | tee /tmp/google
-          grep -i "^location: https://accounts.google.com/o/oauth2/v2/auth?client_id=test&redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fv1%2Fsignin%2Fgoogle%2Fback&" /tmp/google
+          grep -i "^location: https://accounts.google.com/o/oauth2/v2/auth?client_id=test.apps.googleusercontent.com&redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fv1%2Fsignin%2Fgoogle%2Fback&" /tmp/google
           test -f models/photo.onnx && diff <(sort .env) <(sort ../sherlost/.env)
           for _ in $(seq 30); do docker compose logs demo | grep -q "nothing to add" && exit 0; sleep 1; done; exit 1
+      - name: Share it with phones, over the real internet
+        run: |
+          sed -i 's/^MAIL_URL=.*/MAIL_URL=/; s/^MAIL_FROM=.*/MAIL_FROM=/' .env
+          sh share.sh && address=$(sed -n 's/^PUBLIC_URL=//p' .env) && test -n "$address"
+          say() { curl -sSf --retry 8 --retry-all-errors --retry-delay 5 -b jar -c jar -H "x-sherlost: 1" -H "content-type: application/json" "$@"; }
+          say "$address/v1/me" | grep '"borrowed":true'
+          say -d '{"name":"Phone","email":"phone@example.org","password":"a quiet blue harbour"}' "$address/v1/accounts" | grep '"confirmed":true'
+          say "$address/v1/riverside-station/shelf" | grep -o -m1 '"status":"on_shelf"' | head -1
+          grep TRUE jar | grep -q trycloudflare.com # a cookie that only travels over https
+          sh start.sh | grep "For others: *$address"
+          sh share.sh stop && curl -sf http://localhost:8080/v1/me | grep '"url":"http://localhost:8080","borrowed":false'
       - name: Start it the way a server would, with https and without the demo
         run: |
           sed -i 's/^DOMAIN=.*/DOMAIN=localhost/; s/^MAIL_URL=.*/MAIL_URL=smtp:\/\/mail.example.org/; s/^MAIL_FROM=.*/MAIL_FROM=test@example.org/; s/^CONTACT=.*/CONTACT=test@example.org/' .env

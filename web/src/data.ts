@@ -21,6 +21,9 @@ export const lastPlace = {
 export type News = { item?: string; report?: string; claim?: string; news?: string };
 const listeners = new Set<(n: News) => void>();
 
+/** Some tunnels hold live messages back. Then nothing is heard, and the screens look for themselves more often. */
+const line = { deaf: false };
+
 /** One open line to the server for the whole app. It only says that something changed. */
 export function useLive(path: string | null, onNews: (n: News) => void) {
   const latest = useRef(onNews);
@@ -28,23 +31,30 @@ export function useLive(path: string | null, onNews: (n: News) => void) {
   useEffect(() => {
     if (!path) return;
     const source = new EventSource(path);
+    let patience = setTimeout(() => { line.deaf = true; }, 3000);
+    const hear = () => { clearTimeout(patience); line.deaf = false; };
+    source.addEventListener("hello", hear);
+    source.onerror = () => { clearTimeout(patience); patience = setTimeout(() => { line.deaf = true; }, 3000); };
     source.onmessage = (e) => {
       const news = JSON.parse(e.data) as News;
       latest.current(news);
       listeners.forEach((tell) => tell(news));
     };
-    return () => source.close();
+    return () => { source.close(); hear(); };
   }, [path]);
 }
 
-/** Loads something, and loads it again when the server says it changed. Every half minute as well, to be safe. */
+/** Loads something, and loads it again when the server says it changed. Now and then as well, to be safe. */
 export function useData<T>(path: string | null, about?: (n: News) => boolean) {
   const [state, set] = useState<{ path: string | null; data?: T; problem?: string }>({ path });
   const wanted = useRef(path);
   wanted.current = path;
 
+  const looked = useRef(0);
+
   const load = useCallback(async () => {
     if (!path) return;
+    looked.current = Date.now();
     try {
       const data = await api<T>(path);
       if (wanted.current === path) set({ path, data });
@@ -64,7 +74,7 @@ export function useData<T>(path: string | null, about?: (n: News) => boolean) {
       soon = setTimeout(load, 120);
     };
     listeners.add(heard);
-    const slow = setInterval(load, 30_000);
+    const slow = setInterval(() => { if (!document.hidden && Date.now() - looked.current > (line.deaf ? 4_000 : 30_000)) void load(); }, 1000);
     return () => {
       listeners.delete(heard);
       clearInterval(slow);
@@ -85,6 +95,7 @@ export function useAction() {
     setProblem(undefined);
     try {
       await work();
+      listeners.forEach((tell) => tell({})); // what this person just did may change something else on the screen
     } catch (e) {
       setProblem((e as Error).message);
     } finally {
@@ -119,3 +130,6 @@ export function nameOf(thing: { kind: string | null; colours: string[] }): strin
 export function localTime(at = new Date()): string {
   return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
+
+/** Whether an address only works on the computer where Sherlost runs. */
+export const onlyHere = (url: string) => /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(url);

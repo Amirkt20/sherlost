@@ -56,6 +56,15 @@ def services(request: Request) -> Services:
 X = Annotated[Services, Depends(services)]
 
 
+def doorway(request: Request, x: X) -> str:
+    """The address through which this visitor came in. While a laptop is shared with phones, its owner still uses localhost."""
+    host = request.headers.get("host", "")
+    return f"http://{host}" if host.split(":")[0] in ("localhost", "127.0.0.1") else x.settings.url
+
+
+Doorway = Annotated[str, Depends(doorway)]
+
+
 async def account(request: Request, x: X) -> Account | None:
     header = request.headers.get("authorization", "")
     token = header[7:] if header.startswith("Bearer ") else request.cookies.get(COOKIE, "")

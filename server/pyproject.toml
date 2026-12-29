@@ -1,6 +1,6 @@
 [project]
 name = "sherlost"
-version = "2.0.0"
+version = "1.0.0"
 description = "Lost and found that recognises things by looking at them"
 requires-python = ">=3.12"
 

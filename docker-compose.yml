@@ -20,12 +20,12 @@ x-server: &server
     SECRET_KEY: ${SECRET_KEY:?Run ./start.sh, it creates the secrets}
     DEMO: ${DEMO:-1}
     PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${PORT:-8080}}
-    # On a laptop all mail goes to the test mailbox. For real mail, see docs/going-live.md
+    # On a laptop all mail goes to the test mailbox. For real mail: sh setup.sh
     MAIL_URL: ${MAIL_URL:-smtp://mailbox:1025}
     MAIL_FROM: ${MAIL_FROM:-Sherlost <hello@sherlost.example>}
     MAILBOX_URL: http://localhost:${MAILBOX_PORT:-8025}
     CONTACT: ${CONTACT:-} # an e-mail address for questions, shown on the privacy page
-    # Signing in with Google, see docs/google.md. The SSO lines are for any other OpenID Connect provider.
+    # Signing in with Google: sh setup.sh, see docs/google.md. The SSO lines are for any other OpenID Connect provider.
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     SSO_NAME: ${SSO_NAME:-}
@@ -82,6 +82,13 @@ services:
     restart: unless-stopped
     ports: ["127.0.0.1:${MAILBOX_PORT:-8025}:8025"] # never for others: these mails can open accounts
     environment: { MP_DISABLE_VERSION_CHECK: "true", MP_MAX_MESSAGES: "500" }
+
+  # A public https address for phones and friends, for as long as you want. Only runs after: sh share.sh
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [share]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://front:8080"]
+    restart: "no" # a new start means a new address, and the app has to hear about that
 
   # --- where things are kept ---
 

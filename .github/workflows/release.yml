@@ -1,0 +1,64 @@
+# A version tag becomes a release: ready images for Intel and Arm, and one file to download.
+#   git tag v1.0.0 && git push origin v1.0.0
+name: Release
+
+on:
+  push: { tags: ["v*"] }
+
+permissions: { contents: read }
+
+jobs:
+  images:
+    name: Images for ${{ matrix.processor }}
+    strategy:
+      matrix:
+        include:
+          - { processor: amd64, machine: ubuntu-24.04 }
+          - { processor: arm64, machine: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    permissions: { contents: read, actions: read, packages: write }
+    env: { TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Only release what passed all checks, and what calls itself by this version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          GH_TOKEN=$TOKEN gh run list --commit "$GITHUB_SHA" --status success --json name --jq '.[].name' | grep -x Check
+          grep -x "version = \"$version\"" server/pyproject.toml && grep "\"version\": \"$version\"" web/package.json
+          grep -x "version: $version" deploy/chart/Chart.yaml && grep -x "## $version" CHANGELOG.md
+      - uses: actions/cache/restore@v6
+        with: { path: models, key: "models-${{ hashFiles('tools/build_models.py') }}" }
+      - name: Build the images, and put them in the registry
+        env: { DB_PASSWORD: x, S3_SECRET: x, SECRET_KEY: x, BUILDX_NO_DEFAULT_ATTESTATIONS: "1" }
+        run: |
+          docker compose build front api worker demo
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for part in front api worker demo; do
+            name="ghcr.io/${GITHUB_REPOSITORY,,}/$part:${GITHUB_REF_NAME#v}-${{ matrix.processor }}"
+            docker tag "sherlost/$part" "$name" && docker push -q "$name"
+          done
+
+  release:
+    name: The release
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: write, packages: write }
+    env: { TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - name: One name for both processors
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for part in front api worker demo; do
+            name="ghcr.io/${GITHUB_REPOSITORY,,}/$part"
+            docker buildx imagetools create -t "$name:$version" -t "$name:latest" "$name:$version-amd64" "$name:$version-arm64"
+          done
+      - name: The page with the download
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          git archive --prefix=sherlost/ -o sherlost.zip HEAD
+          awk -v v="$version" '/^## /{on = ($2 == v); next} on' CHANGELOG.md > notes.md
+          GH_TOKEN=$TOKEN gh release create "$GITHUB_REF_NAME" sherlost.zip --verify-tag --title "Sherlost $version" --notes-file notes.md

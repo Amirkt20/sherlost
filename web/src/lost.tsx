@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { api, type FullReport, newId, shrink } from "./api";
-import { ago, capital, day, localTime, nameOf, useAction, useData, useOrg } from "./data";
+import { ago, capital, day, localTime, nameOf, useAction, useData, useOrg, useSession } from "./data";
 import { Evidence, howSure, Reasons } from "./evidence";
+import { useSample } from "./guide";
 import { Button, Field, Looking, Tag, Thing, tint, Trouble } from "./parts";
 import { PhotoInput } from "./photo";
 import { BackToShelf, ClaimForm, ClaimState } from "./shelf";
@@ -12,6 +13,7 @@ export function LostPage() {
   const [, go] = useLocation();
   const search = new URLSearchParams(useSearch());
   const [files, setFiles] = useState<File[]>([]);
+  useSample("lost", (f) => setFiles([f]));
   const [describe, setDescribe] = useState(search.get("describe") ?? "");
   const [place, setPlace] = useState("");
   const [at, setAt] = useState(localTime(new Date(Date.now() - 24 * 3_600_000)));
@@ -60,6 +62,7 @@ export function LostPage() {
 
 export function ReportPage({ id }: { id: string }) {
   const org = useOrg();
+  const { mail } = useSession();
   const [, go] = useLocation();
   const { data: r, problem, reload } = useData<FullReport>(`/v1/${org.id}/reports/${id}`, (n) => n.report === id || n.claim !== undefined);
   const { busy, problem: failed, run } = useAction();
@@ -120,7 +123,7 @@ export function ReportPage({ id }: { id: string }) {
       )}
       {r.seen && r.status === "open" && (
         <section className="waiting">
-          {!best && <p>Everything that comes in is compared with your report. We tell you here and by mail when something looks like yours.</p>}
+          {!best && <p>Everything that comes in is compared with your report. We tell you here{mail && " and by mail"} when something looks like yours.</p>}
           <div className="mine-summary">
             {r.photos.map((p) => <img key={p.image} src={p.image} alt="Your photo" />)}
             <p>{r.describe ? capital(r.describe) : nameOf(r)}<br /><span className="hint">Lost {r.place ? `at ${r.place}, ` : ""}{day(r.lost_at)}</span></p>

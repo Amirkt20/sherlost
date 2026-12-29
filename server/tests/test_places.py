@@ -92,3 +92,25 @@ async def test_closing_a_place_leaves_nothing_behind(world):
     for db in world.x.db.writers:
         assert not await db.fetchval("SELECT count(*) FROM items WHERE org=$1", home) and not await db.fetchval("SELECT count(*) FROM reports WHERE id=$1", UUID(report))
     assert (await world.call("kees", "GET", f"/v1/places/{home}", copy=1)).status_code == 404
+
+
+async def test_the_guide_follows_a_new_place_and_leaves_a_busy_one_alone(world):
+    home = (await world.call("kees", "POST", "/v1/places", json=MUSEUM | {"name": "First Steps"})).json()["id"]
+
+    async def steps(who="kees"):
+        return (await world.call(who, "GET", f"/v1/{home}/first-steps")).json().get("steps", "refused")
+
+    nothing = {"found": False, "lost": False, "claimed": False, "returned": False}
+    assert await steps() == nothing and await steps("mila") == "refused"
+    item = await world.hand_in(picture("kite", "red", "ACME"), who="kees", org=home, place="entrance")
+    assert await steps() == nothing | {"found": True}  # at once, not only after a worker has looked at it
+    report = await world.lose(picture("kite", "red", "ACME"), who="kees", org=home)
+    await world.work()
+    assert await steps() == nothing | {"found": True, "lost": True}
+    claim = (await world.call("kees", "POST", f"/v1/{home}/claims", json={"item": item, "report": report, "answer": "acme"})).json()
+    assert (await steps())["claimed"] and claim["code"]
+    assert (await world.call("kees", "POST", f"/v1/{home}/handovers", json={"code": claim["code"]})).status_code == 200
+    assert (await steps())["returned"]
+    for n in range(3):
+        await world.hand_in(picture(f"thing {n}", "blue"), who="kees", org=home, place="entrance")
+    assert await steps() is None

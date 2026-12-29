@@ -1,11 +1,11 @@
-import { CopyIcon, PrinterIcon } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
-import { encode } from "uqr";
+import { CopyIcon, DeviceMobileIcon, PrinterIcon } from "@phosphor-icons/react";
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { api, type Colleague, type Role } from "./api";
-import { capital, lastPlace, useAction, useData, useHere, useSession } from "./data";
+import { capital, lastPlace, onlyHere, useAction, useData, useHere, useSession } from "./data";
 import { Rules } from "./numbers";
 import { Button, Dialog, Field, Name, Trouble } from "./parts";
+import { Code } from "./phone";
 import { lines, PlaceFields } from "./places";
 
 export function ManagePage() {
@@ -20,7 +20,10 @@ export function ManagePage() {
       <section className="card own">
         <h2>Hang up the poster</h2>
         <p>It has a code to scan. People come straight to this place, whether they lost or found something.</p>
-        <Link href="/poster" className="button button-plain"><PrinterIcon size={20} weight="fill" aria-hidden="true" /> See the poster</Link>
+        <p className="actions">
+          <Link href="/poster" className="button button-plain"><PrinterIcon size={20} weight="fill" aria-hidden="true" /> See the poster</Link>
+          <Link href="~/phone" className="button button-plain only-computer"><DeviceMobileIcon size={20} weight="fill" aria-hidden="true" /> Open it on your phone</Link>
+        </p>
       </section>
       <Team />
       <section>
@@ -106,18 +109,17 @@ function Team() {
 /** A4, ready to print. The code leads straight to this place. */
 export function PosterPage() {
   const { org } = useHere();
-  const address = `${location.origin}/at/${org.id}`;
-  const { path, size } = useMemo(() => {
-    const code = encode(address, { ecc: "M", border: 0 });
-    return { size: code.size, path: code.data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ""))).join("") };
-  }, [address]);
+  const { url, borrowed } = useSession();
+  const address = `${url}/at/${org.id}`;
   return (
     <main className="poster-page">
       <p className="actions no-print"><Button kind="main" onClick={() => print()}><PrinterIcon size={20} weight="fill" aria-hidden="true" /> Print it</Button><Link href="/manage" className="button button-quiet">Back</Link></p>
+      {onlyHere(url) && <p className="card own no-print">This code only works on this computer. <Link href="~/phone">Give Sherlost an address for phones</Link> before you print it.</p>}
+      {borrowed && <p className="card own no-print">You can try this code now, but the address changes the next time you share. For a poster that stays, Sherlost needs its own address: see docs/going-live.md.</p>}
       <article className="poster">
         <Name />
         <h1>Lost something?<br />Found something?</h1>
-        <svg viewBox={`-2 -2 ${size + 4} ${size + 4}`} role="img" aria-label={`Code for ${address}`}><rect x="-2" y="-2" width={size + 4} height={size + 4} fill="#fff" /><path d={path} /></svg>
+        <Code text={address} />
         <p className="poster-how">Scan this code and take one photo.</p>
         <footer><b>{org.name}</b>{org.desk && <span>{capital(org.desk)}</span>}{org.hours && <span>{org.hours}</span>}<span className="poster-address">{address.replace(/^https?:\/\//, "")}</span></footer>
       </article>

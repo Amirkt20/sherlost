@@ -11,18 +11,13 @@ Google wants to know which app is asking, so every Sherlost needs its own key. M
    ```
 
    Use the port that `start.sh` showed you, if it is not 8080. For a Sherlost on the internet, add `https://your-address/v1/signin/google/back` as well.
-4. Google now shows a client ID and a client secret. Put both in the file `.env`, next to `start.sh`:
+4. Google now shows a client ID and a client secret. Type `sh setup.sh` in the folder of Sherlost and paste both.
 
-   ```
-   GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
-   GOOGLE_CLIENT_SECRET=GOCSPX-...
-   ```
-
-5. Run `sh start.sh` again. **Continue with Google** is now on the sign-in page.
+**Continue with Google** on the sign-in page now signs people in.
 
 Everybody with a Google account can use it at once. Sherlost only asks for a name and an e-mail address, so [the limit of 100 test users does not count](https://support.google.com/cloud/answer/15549945). Google shows the web address of your app instead of its name until you ask Google to check the name.
 
-Keep the secret out of Git. The file `.env` is already ignored.
+Both are kept in the file `.env`. It never goes to Git.
 
 ## The account of a university or company
 

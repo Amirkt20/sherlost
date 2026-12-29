@@ -4,6 +4,7 @@ import type { FrontDoor } from "./api";
 import { type Here, isStaff, lastPlace, type News, PlaceContext, useData, useLive, useSession } from "./data";
 import { DeskPage } from "./desk";
 import { FoundPage } from "./found";
+import { Guide } from "./guide";
 import { LostPage, ReportPage } from "./lost";
 import { ManagePage, PosterPage } from "./manage";
 import { MinePage } from "./mine";
@@ -39,6 +40,7 @@ export function PlaceApp({ id }: { id: string }) {
   return (
     <PlaceContext value={here}>
       <Top place={data} pages={pages} />
+      <Guide />
       <Switch>
         <Route path="/"><ShelfPage /></Route>
         <Route path="/found"><FoundPage /></Route>

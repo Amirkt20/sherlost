@@ -13,7 +13,7 @@ export function WelcomePage() {
         <section className="hero">
           <div className="hero-text">
             <h1>Lost something? Show us a photo.</h1>
-            <p className="lead">Sherlost compares it with everything on the lost property shelf, and writes to you when it turns up.</p>
+            <p className="lead">Sherlost compares it with everything on the lost property shelf, and tells you when it turns up.</p>
             <p className="actions"><Link href="/signup" className="button button-call">Make an account</Link><Link href="/signin" className="button button-plain">Sign in</Link></p>
           </div>
           <div className="wall" aria-hidden="true">

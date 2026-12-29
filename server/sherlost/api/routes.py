@@ -329,6 +329,11 @@ async def numbers(org: TheOrg, x: X, who: Manager, days: Annotated[int, Query(ge
     return await x.store.numbers(org, datetime.now(UTC) - timedelta(days=days))
 
 
+@routes.get("/v1/{org}/first-steps")
+async def first_steps(org: TheOrg, x: X, who: Manager):
+    return {"steps": await x.store.first_steps(org)}
+
+
 @routes.put("/v1/{org}/rules")
 async def rules_(org: TheOrg, body: Rules, x: X, who: Manager):
     if body.show_from >= body.tell_from:
@@ -352,7 +357,7 @@ async def engine(org: TheOrg, x: X, who: Manager):
 async def live(org: TheOrg, x: X, who: Member, request: Request):
     """Tells open screens that something changed. The news itself is fetched the normal way."""
     async def news():
-        yield "retry: 3000\n\n"
+        yield "retry: 3000\nevent: hello\ndata: {}\n\n"  # some tunnels hold everything back, and then the screens hear nothing and ask more often
         async for message in x.line.listen(who.id, *([f"desk:{org.id}"] if who.staff else [])):
             yield f"data: {json.dumps(message)}\n\n" if message else ": still here\n\n"
     return StreamingResponse(news(), media_type="text/event-stream", headers={"cache-control": "no-store", "x-accel-buffering": "no"})

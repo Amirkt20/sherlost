@@ -4,29 +4,25 @@
 
 ## 1. Let some friends try it, from your laptop
 
-A tunnel gives your laptop a public https address for as long as you want. No account is needed.
+```bash
+sh share.sh
+```
+
+After half a minute you have a public https address, such as `https://some-random-words.trycloudflare.com`, and a page with a code for the camera of your phone. It is free and needs no account. `sh share.sh stop` ends it.
+
+- Everybody with the address can come in, as long as your computer is awake. Nobody can guess it.
+- It is another address every time, so do not print posters with it.
+- Google cannot be used through this address, because it wants to know addresses beforehand. On your own computer it still works.
+- The test mailbox stays on your computer, so nobody has to confirm an e-mail address while you share. With real mail from step 2, they do.
+- New things appear after a few seconds instead of at once, because [this kind of tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) does not pass live messages on.
+
+## 2. Google and real mail
 
 ```bash
-brew install cloudflared
-cloudflared tunnel --url http://localhost:8080 --allowed-mail 'friend@example.com,other@example.com'
+sh setup.sh
 ```
 
-It prints an address such as `https://some-random-words.trycloudflare.com`. Put it in `.env` and run `sh start.sh` again, so that links in mails and QR codes use it:
-
-```
-PUBLIC_URL=https://some-random-words.trycloudflare.com
-```
-
-Only the people in the list get in, after they typed a code from their mail. The address changes every time. Screens refresh every half minute instead of at once, because [this kind of tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) does not pass live messages on. Remove the line when you stop the tunnel.
-
-## 2. Send real mail
-
-Any mail server works. With a Gmail address, first make an [app password](https://support.google.com/accounts/answer/185833) and use that, not your own password. In the address, `@` is written as `%40`:
-
-```
-MAIL_URL=smtps://your.name%40gmail.com:the-app-password@smtp.gmail.com:465
-MAIL_FROM=Sherlost <your.name@gmail.com>
-```
+It asks for a key from Google ([how to get one](google.md)) and for an e-mail address to send from. For Gmail you need an [app password](https://myaccount.google.com/apppasswords), not your own password. It sends you a mail to see whether it works, and only then saves it.
 
 Gmail is fine for a small place. A larger one needs a mail service and its own domain, or the mails end up as spam.
 
@@ -52,18 +48,13 @@ This switches the demo off, removes the demo people, and gets a certificate for 
 
 ## 4. Before you open the doors
 
-- **Backups.** This stops Sherlost for a moment and copies everything:
+- **Backups.** `sh backup.sh` stops Sherlost for a moment and copies everything into one file, with the secrets that open it. Keep it on another machine. To do it every night at four, add this line with `crontab -e`:
 
-  ```bash
-  mkdir -p backup && docker compose stop
-  for v in db queue vectors photos; do
-    docker run --rm -v sherlost_$v:/from:ro -v "$PWD/backup:/to" alpine tar czf /to/$v.tgz -C /from .
-  done
-  docker compose start
-  cp .env backup/      # without the secrets the copy cannot be read
+  ```
+  0 4 * * * cd /path/to/sherlost && sh backup.sh
   ```
 
-  Keep that folder on another machine.
+  `sh backup.sh restore <file>` puts it back, also on a new server.
 - **Updates.** `git pull && sh start.sh`. The database changes along by itself.
 - **The law.** You keep names, addresses and photos of other people, so in Europe the GDPR applies to you. The app helps: people can download and delete their data, and photos expire. You still have to say who you are. `CONTACT` is shown on the privacy page.
 - **Things of value.** Many countries have rules for found property. In the Netherlands the finder [has to report it to the municipality](https://www.rijksoverheid.nl/vraag-en-antwoord/gemeenten/wat-moet-ik-doen-met-een-gevonden-voorwerp), and the owner can come back for it during a year. Set how long things are kept under **Manage**.

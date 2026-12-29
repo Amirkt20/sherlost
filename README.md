@@ -27,13 +27,23 @@ You need Docker with 3 GB of memory (Docker Desktop, or `colima start --cpu 4 --
 sh start.sh
 ```
 
-Then open <http://localhost:8080>. The first start downloads a little over 1 GB, half of it for the vision models, and takes a few minutes. After that it takes seconds.
+Your browser opens <http://localhost:8080> by itself on a Mac. The first start downloads a little over 1 GB, half of it for the vision models, and takes a few minutes. After that it takes seconds.
 
-- **Mails** do not leave your computer. Read them in the test mailbox at <http://localhost:8025>.
-- **Google** needs a key of your own before it lets people in. The button on the sign-in page tells you how to get one in five minutes, and so does [docs/google.md](docs/google.md).
-- **For real people**, with your own domain and real mail: [docs/going-live.md](docs/going-live.md).
-- **On Kubernetes**, with copies that come and go by themselves: [docs/kubernetes.md](docs/kubernetes.md).
-- **Start over** with an empty shelf: `docker compose down -v`, then `sh start.sh`.
+Make an account, open your own place, and a guide walks you through it once: somebody finds a backpack, you prove that it is yours, and the desk gives it back.
+
+## Make it yours
+
+| Type this | And then |
+| --- | --- |
+| `sh share.sh` | Phones and friends can open it too. You get a public https address and a code to scan, for as long as you want. `sh share.sh stop` ends it. |
+| `sh setup.sh` | People can sign in with Google, and mails really go out. It asks for the keys, tries them, and saves them. |
+| `sh backup.sh` | Everything is in one file. `sh backup.sh restore <file>` puts it back. |
+| `docker compose stop` | It rests. `sh start.sh` wakes it up again, with everything as it was. |
+| `docker compose down -v` | Everything in it is gone, and `sh start.sh` begins with an empty shelf. |
+
+Until you set up real mail, every mail stays on your computer, in the test mailbox at <http://localhost:8025>.
+
+For a place that is open every day, Sherlost needs a server and an address of its own: [docs/going-live.md](docs/going-live.md). For many places, it runs on Kubernetes with copies that come and go by themselves: [docs/kubernetes.md](docs/kubernetes.md).
 
 ### Five minutes with the demo
 
@@ -81,7 +91,7 @@ A clear match with the right answer is approved without anybody at the desk, as 
 - **Two identical things** look identical to any camera. That is why a match alone never hands anything over.
 - Photos lose their position, are deleted after a time that the place chooses, and go at once when somebody deletes their account. In the account you can also download everything that is known about you.
 
-Descriptions work in English only. The people in the demo share one public password: set `DEMO=0` before anyone else can reach your Sherlost.
+Descriptions work in English only. The people in the demo share one public password. `sh setup.sh` takes them away before you use Sherlost for real.
 
 ## Working on it
 
@@ -94,7 +104,7 @@ cd server && SECRET_KEY=$(openssl rand -hex 32) python -m pytest
 
 The tests need PostgreSQL, Redis and Qdrant on their usual ports. The tests with the real models are skipped when the models are missing.
 
-GitHub does this after every change. It also starts the whole app like on a laptop, plays the story from signing up to collecting in a real browser, kills parts of it while people are clicking, and does the same once more on a Kubernetes cluster.
+GitHub does this after every change. It also starts the whole app like on a laptop, plays the story from signing up to collecting in a real browser, kills parts of it while people are clicking, loses all data and puts a backup back, and does most of it once more on a Kubernetes cluster. A new version tag then becomes a release with ready images for Intel and Arm.
 
 | Folder | What is in it |
 | --- | --- |

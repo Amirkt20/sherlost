@@ -27,8 +27,8 @@ jobs:
           helm lint deploy/chart
           helm template sherlost deploy/chart > plain.yaml
           helm template sherlost deploy/chart --set ingress.enabled=true,demo=true,mail.testMailbox=true,front.nodePort=30080,mail.nodePort=30025 > full.yaml
-          helm template sherlost deploy/chart --set stores.database.urls=postgresql://a/b,stores.queue.url=redis://c:6379/0,stores.vectors.url=http://d,stores.photos.url=https://e > outside.yaml
-          grep -c '^kind:' plain.yaml full.yaml outside.yaml
+          helm template sherlost deploy/chart --set images.pullSecret=key,stores.database.urls=postgresql://a/b,stores.queue.url=redis://c:6379/0,stores.vectors.url=http://d,stores.photos.url=https://e > outside.yaml
+          grep -c '^kind:' plain.yaml full.yaml outside.yaml && grep -q 'imagePullSecrets: \[{ name: key }\]' outside.yaml
           tofu fmt -check -diff deploy/tofu && tofu -chdir=deploy/tofu init -input=false && tofu -chdir=deploy/tofu validate
       - name: Build the images
         run: |

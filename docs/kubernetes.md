@@ -44,13 +44,23 @@ A worker is always busy when there is work, so its processor says the same for t
 ## On a real cluster
 
 1. Install [metrics-server](https://github.com/kubernetes-sigs/metrics-server) and [KEDA](https://keda.sh/docs/latest/deploy/), if they are not there yet.
-2. Put the four images in a registry that the cluster can reach.
+2. Every release puts four images for Intel and Arm in the registry of GitHub. They are private when the repository is private, and then the cluster needs a [token that may read packages](https://github.com/settings/tokens/new?scopes=read:packages):
+
+   ```bash
+   kubectl create secret docker-registry sherlost-images --docker-server=ghcr.io --docker-username=Amirkt20 --docker-password=<token>
+   ```
+
 3. Write down what is different from `deploy/chart/values.yaml`:
 
    ```yaml
    url: https://lost.example.org
    contact: lost@example.org
-   images: { front: registry.example.org/sherlost/front:2.0.0, api: ..., worker: ..., demo: ... }
+   images:
+     front: ghcr.io/amirkt20/sherlost/front:1.0.0
+     api: ghcr.io/amirkt20/sherlost/api:1.0.0
+     worker: ghcr.io/amirkt20/sherlost/worker:1.0.0
+     demo: ghcr.io/amirkt20/sherlost/demo:1.0.0
+     pullSecret: sherlost-images
    ingress: { enabled: true, host: lost.example.org, className: nginx }
    mail: { url: "smtps://...", from: "Sherlost <lost@example.org>" }
    ```

@@ -2,8 +2,9 @@ import { EyeIcon, EyeSlashIcon, GoogleLogoIcon, IdentificationBadgeIcon } from "
 import { type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, Redirect, useLocation, useSearch } from "wouter";
 import { api } from "./api";
-import { lastPlace, useAction, useSession } from "./data";
+import { lastPlace, onlyHere, useAction, useSession } from "./data";
 import { Button, Dialog, Field, Trouble } from "./parts";
+import { Copyable } from "./phone";
 import { Page } from "./top";
 
 const ROLE = { desk: "work at the desk of", manager: "manage", member: "visit" };
@@ -44,11 +45,11 @@ function Password({ label, hint, ...rest }: { label: string; hint?: string } & I
 function Providers({ then }: { then: string }) {
   const { providers, demo } = useSession();
   const [asking, setAsking] = useState(false);
-  const google = providers.some((p) => p.id === "google");
-  if (!providers.length && !demo) return null;
+  const google = providers.some((p) => p.id === "google"), setUp = !google && demo && onlyHere(location.origin);
+  if (!providers.length && !setUp) return null;
   return (
     <>
-      {!google && demo && <Button className="wide-button" onClick={() => setAsking(true)}><GoogleLogoIcon size={21} weight="bold" aria-hidden="true" /> Continue with Google</Button>}
+      {setUp && <Button className="wide-button" onClick={() => setAsking(true)}><GoogleLogoIcon size={21} weight="bold" aria-hidden="true" /> Continue with Google</Button>}
       {asking && <SwitchOnGoogle onClose={() => setAsking(false)} />}
       {providers.map((p) => (
         <a key={p.id} className="button button-plain wide-button" href={`/v1/signin/${p.id}?then=${encodeURIComponent(then)}`}>
@@ -63,17 +64,15 @@ function Providers({ then }: { then: string }) {
 /** Google wants to know every app that asks. So each Sherlost needs its own key, and only its owner can make that. */
 function SwitchOnGoogle({ onClose }: { onClose: () => void }) {
   const address = `${location.origin}/v1/signin/google/back`;
-  const [copied, setCopied] = useState(false);
   return (
     <Dialog title="Switch on Google" onClose={onClose}>
       <p>Google only lets people into apps that it knows. Your own key is free and takes about five minutes.</p>
       <ol className="steps">
         <li>Open the <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">Google Auth Platform</a>, choose <b>Get started</b>, and take <b>External</b> as audience.</li>
         <li>Under <b>Clients</b>, create a <b>Web application</b> with this redirect address:
-          <span className="copy"><code>{address}</code><Button onClick={() => { void navigator.clipboard?.writeText(address).then(() => setCopied(true)); }}>{copied ? "Copied" : "Copy"}</Button></span>
+          <Copyable text={address} />
         </li>
-        <li>Put the two codes that you get in the file <code>.env</code>, after <code>GOOGLE_CLIENT_ID=</code> and <code>GOOGLE_CLIENT_SECRET=</code>.</li>
-        <li>Run <code>sh start.sh</code> again. From then on this button signs you in.</li>
+        <li>In the terminal, in the folder of Sherlost, type <code>sh setup.sh</code> and paste the two codes that Google gives you. From then on this button signs you in.</li>
       </ol>
       <p className="hint">More about this is in docs/google.md.</p>
     </Dialog>
@@ -112,7 +111,7 @@ export function SignInPage() {
 }
 
 export function SignUpPage() {
-  const { person, reload } = useSession();
+  const { person, mail, reload } = useSession();
   const then = useThen();
   const [form, set] = useState({ name: "", email: "", password: "" });
   const { busy, problem, run } = useAction();
@@ -122,7 +121,7 @@ export function SignUpPage() {
       <Providers then={then} />
       <form className="form" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api("/v1/accounts", "POST", form); await reload(); }); }}>
         <Field label="Your name" hint="The desk sees this name when you collect something.">{(id) => <input id={id} autoComplete="name" value={form.name} maxLength={60} onChange={(e) => set({ ...form, name: e.target.value })} required autoFocus />}</Field>
-        <Field label="E-mail address" hint="We write to it when something looks like yours.">{(id) => <input id={id} type="email" autoComplete="username" value={form.email} onChange={(e) => set({ ...form, email: e.target.value })} required />}</Field>
+        <Field label="E-mail address" hint={mail ? "We write to it when something looks like yours." : "You sign in with it."}>{(id) => <input id={id} type="email" autoComplete="username" value={form.email} onChange={(e) => set({ ...form, email: e.target.value })} required />}</Field>
         <Password label="Password" hint="At least 10 characters. A few words in a row work well." autoComplete="new-password" minLength={10} value={form.password} onChange={(e) => set({ ...form, password: e.target.value })} />
         <Trouble>{problem}</Trouble>
         <Button kind="main" type="submit" busy={busy} className="wide-button">Make my account</Button>
@@ -143,7 +142,7 @@ export function ForgotPage() {
       {sent ? (
         <>
           <p role="status">If there is an account for {email}, a mail with a link is on its way. The link works for one hour.</p>
-          {mailbox && <p><a href={mailbox} target="_blank" rel="noreferrer">Open the test mailbox</a></p>}
+          {mailbox && onlyHere(location.origin) && <p><a href={mailbox} target="_blank" rel="noreferrer">Open the test mailbox</a></p>}
         </>
       ) : (
         <form className="form" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api("/v1/account/forgot", "POST", { email }); setSent(true); }); }}>
@@ -214,7 +213,7 @@ export function JoinPage({ token }: { token: string }) {
 }
 
 export function AccountPage() {
-  const { person, work, reload } = useSession();
+  const { person, work, mail, reload } = useSession();
   const [, go] = useLocation();
   const [name, setName] = useState(person!.name);
   const [mails, setMails] = useState(person!.mails);
@@ -229,7 +228,7 @@ export function AccountPage() {
         <form className="form" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api("/v1/account", "PATCH", { name, mails }); await reload(); setSaved(true); }); }}>
           <dl className="facts"><div><dt>E-mail address</dt><dd className="as-is">{person!.email}</dd></div></dl>
           <Field label="Your name">{(id) => <input id={id} autoComplete="name" value={name} maxLength={60} onChange={(e) => { setName(e.target.value); setSaved(false); }} required />}</Field>
-          <label className="check"><input type="checkbox" checked={mails} onChange={(e) => { setMails(e.target.checked); setSaved(false); }} /> Send me a mail when something looks like mine, and when the desk decides</label>
+          {mail && <label className="check"><input type="checkbox" checked={mails} onChange={(e) => { setMails(e.target.checked); setSaved(false); }} /> Send me a mail when something looks like mine, and when the desk decides</label>}
           <Trouble>{problem}</Trouble>
           <p className="actions"><Button kind="main" type="submit" busy={busy}>Save</Button>{saved && <span className="good" role="status">Saved</span>}</p>
         </form>

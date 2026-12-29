@@ -2,8 +2,10 @@ import { MapPinIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { api, type Place } from "./api";
-import { useAction, useSession } from "./data";
+import { onlyHere, useAction, useSession } from "./data";
 import { Name } from "./parts";
+
+declare const __VERSION__: string; // from package.json, see vite.config.ts
 
 /** The bar at the top. Inside a place it also shows the pages of that place. */
 export function Top({ place, pages = [] }: { place?: Place; pages?: [to: string, text: string][] }) {
@@ -37,7 +39,7 @@ function ConfirmBar() {
     <div className="bar" role="status">
       <p>{problem ?? <>Confirm your e-mail address to claim things. We sent a mail to <b>{person.email}</b>.</>}</p>
       <button type="button" className="link" disabled={busy} onClick={(e) => { const b = e.currentTarget; void run(async () => { await api("/v1/account/confirm/again", "POST"); b.textContent = "Sent again"; }); }}>Send it again</button>
-      {mailbox && <a href={mailbox} target="_blank" rel="noreferrer">Open the test mailbox</a>}
+      {mailbox && onlyHere(location.origin) && <a href={mailbox} target="_blank" rel="noreferrer">Open the test mailbox</a>}
     </div>
   );
 }
@@ -48,7 +50,7 @@ export function Page({ children }: { children: ReactNode }) {
 }
 
 export function Foot() {
-  return <footer className="foot"><Link href="~/privacy">Privacy</Link><Link href="~/places/new">Open a lost and found for your place</Link></footer>;
+  return <footer className="foot"><Link href="~/privacy">Privacy</Link><Link href="~/places/new">Open a lost and found for your place</Link><span>Version {__VERSION__}</span></footer>;
 }
 
 export function Missing() {

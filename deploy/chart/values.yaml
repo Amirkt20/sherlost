@@ -9,6 +9,7 @@ images:
   worker: sherlost/worker:latest
   demo: sherlost/demo:latest
   pull: IfNotPresent
+  pullSecret: ""     # the name of a secret with the password of the registry, when it is a private one
 imagesVersion: ""    # change this to replace all copies when the images are new but their names are not
 
 # Copies come and go by themselves between these numbers.

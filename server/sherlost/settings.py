@@ -30,8 +30,8 @@ class Settings:
     secret: str = field(default_factory=lambda: os.getenv("SECRET_KEY", ""))
     demo: bool = field(default_factory=lambda: _flag("DEMO", "0"))
     url: str = field(default_factory=lambda: os.getenv("PUBLIC_URL", "http://localhost:8080").rstrip("/"))  # how people reach the app
-    # smtp://name:password@host:587, or smtps:// for port 465. Without it no mail is sent and nobody has to confirm an address.
-    mail: str = field(default_factory=lambda: os.getenv("MAIL_URL", ""))
+    # smtp://name:password@host:587, or smtps:// for port 465. Without it, or with "off", no mail is sent and nobody has to confirm an address.
+    mail: str = field(default_factory=lambda: os.getenv("MAIL_URL", "").removeprefix("off"))
     mail_from: str = field(default_factory=lambda: os.getenv("MAIL_FROM", "Sherlost <hello@sherlost.example>"))
     mailbox: str = field(default_factory=lambda: os.getenv("MAILBOX_URL", ""))  # the test mailbox on a laptop
     contact: str = field(default_factory=lambda: os.getenv("CONTACT", ""))  # the address on the privacy page for questions
@@ -47,8 +47,9 @@ class Settings:
     copy: str = field(default_factory=socket.gethostname)
 
     @property
-    def secure(self) -> bool:
-        return self.url.startswith("https://")
+    def borrowed(self) -> bool:
+        """The address comes from share.sh, and it is another one tomorrow."""
+        return self.url.endswith(".trycloudflare.com")
 
     @property
     def test_mailbox(self) -> str:
