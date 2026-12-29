@@ -2,6 +2,8 @@
 
 **Lost and found that recognises things by looking at them.**
 
+[![Check](https://github.com/Amirkt20/sherlost/actions/workflows/check.yml/badge.svg)](https://github.com/Amirkt20/sherlost/actions/workflows/check.yml) [![Kubernetes](https://github.com/Amirkt20/sherlost/actions/workflows/kubernetes.yml/badge.svg)](https://github.com/Amirkt20/sherlost/actions/workflows/kubernetes.yml)
+
 <img src="docs/phone.webp" align="right" width="250" alt="On a phone: an old photo of a blue backpack, the same backpack on the shelf with lines between equal details, and the code to collect it">
 
 Somebody finds a backpack and takes one photo. You lost a backpack and show an old picture of it. Sherlost compares the two, shows you *why* it thinks they are the same, asks a question that only the owner can answer, and gives you a code to collect it.
@@ -21,13 +23,17 @@ Everybody signs in with an e-mail address and a password, or with Google.
 
 ## Start it
 
-You need Docker with 3 GB of memory (Docker Desktop, or `colima start --cpu 4 --memory 4`).
+You need a Mac or Linux, and Docker with 3 GB of memory (Docker Desktop, or `colima start --cpu 4 --memory 4`).
 
 ```bash
+git clone https://github.com/Amirkt20/sherlost.git
+cd sherlost
 sh start.sh
 ```
 
-Your browser opens <http://localhost:8080> by itself on a Mac. The first start downloads a little over 1 GB, half of it for the vision models, and takes a few minutes. After that it takes seconds.
+Without Git, download `sherlost.zip` from the [latest release](https://github.com/Amirkt20/sherlost/releases/latest), unpack it, and type `sh start.sh` in its folder.
+
+Then open <http://localhost:8080>. On a Mac it opens by itself. The first start downloads a little over 1 GB, half of it for the vision models, and takes a few minutes. After that it takes seconds.
 
 Make an account, open your own place, and a guide walks you through it once: somebody finds a backpack, you prove that it is yours, and the desk gives it back.
 
@@ -81,7 +87,22 @@ The web app only saves the photo and puts a job in the line, so it answers in mi
 
 A clear match with the right answer is approved without anybody at the desk, as long as the owner's own photo shows the words that we blurred. Everything else goes to a person.
 
-[docs/scaling.md](docs/scaling.md) explains each scaling decision and where it ends. [docs/matching.md](docs/matching.md) has the measurements.
+In a test with 20 things hidden among 3,000 other photos, the right one came first in 93 of 100 searches. [docs/matching.md](docs/matching.md) shows how that was measured, and which things are hard.
+
+## What happens when it grows
+
+| When | Then |
+| --- | --- |
+| twice as many people visit | More copies of the web app start. They are [stateless](docs/scaling.md#the-web-app-copies-that-remember-nothing), so the load balancer can send anybody to any copy. |
+| a thousand photos arrive at once | They wait in a [queue](docs/scaling.md#the-photos-a-waiting-line-and-as-many-workers-as-needed), and more workers start. The line gets longer, but the website does not get slower. |
+| the shelf gets ten times as full | A [vector index](docs/scaling.md#searching-not-everything-with-everything) finds the closest few without looking at the rest. |
+| one database is not enough | The tables are [partitioned by month and sharded by place](docs/scaling.md#the-data-each-kind-in-the-place-that-suits-it), and read-only replicas answer the questions that may be a second old. |
+| a machine breaks | Nothing is stored in it. Another copy [takes over](docs/scaling.md#tested-by-breaking-it), and a job that was half done starts again. |
+| a university joins | Its people sign in with the [account they already have](docs/scaling.md#signing-in-trust-instead-of-another-password). |
+| the desk gets busy | Clear cases [arrange themselves](docs/scaling.md#the-process-people-only-see-the-exceptions), so people only see the doubtful ones. |
+| it has to move to other machines | Everything that should run is [written down](docs/scaling.md#the-machines-replaceable-and-written-down), from the containers to the cluster. |
+
+On Kubernetes, copies and workers come and go by themselves. On one computer you start them with one line, as in step 5 of the demo. [docs/scaling.md](docs/scaling.md) explains each of these decisions, and where it ends.
 
 ## Safety and privacy
 
