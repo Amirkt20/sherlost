@@ -64,6 +64,9 @@ jobs:
           sed -i 's/^GOOGLE_CLIENT_ID=.*/GOOGLE_CLIENT_ID=test/; s/^GOOGLE_CLIENT_SECRET=.*/GOOGLE_CLIENT_SECRET=test/' .env && sh start.sh > /dev/null
           git worktree add ../newer && cd ../newer && sh start.sh | tee /tmp/started
           grep "Its data stays" /tmp/started && grep "localhost:8080" /tmp/started && grep "localhost:8025" /tmp/started
+          # The real Google has to be asked in the right way. Without a real key, this is as far as a test can go.
+          curl -s -o /dev/null -D - http://localhost:8080/v1/signin/google | tee /tmp/google
+          grep -i "^location: https://accounts.google.com/o/oauth2/v2/auth?client_id=test&redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fv1%2Fsignin%2Fgoogle%2Fback&" /tmp/google
           test -f models/photo.onnx && diff <(sort .env) <(sort ../sherlost/.env)
           for _ in $(seq 30); do docker compose logs demo | grep -q "nothing to add" && exit 0; sleep 1; done; exit 1
       - name: Start it the way a server would, with https and without the demo
