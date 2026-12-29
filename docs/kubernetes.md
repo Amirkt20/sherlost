@@ -44,10 +44,10 @@ A worker is always busy when there is work, so its processor says the same for t
 ## On a real cluster
 
 1. Install [metrics-server](https://github.com/kubernetes-sigs/metrics-server) and [KEDA](https://keda.sh/docs/latest/deploy/), if they are not there yet.
-2. Every release puts four images for Intel and Arm in the registry of GitHub. As long as they are [private](https://github.com/Amirkt20?tab=packages), the cluster needs a [token that may read packages](https://github.com/settings/tokens/new?scopes=read:packages):
+2. Every release puts four images for Intel and Arm in the registry of GitHub. If the cluster may not fetch them, build them yourself with `docker compose build front api worker demo`, put them in your own registry, and use those names below. For a private registry, also give the cluster the password:
 
    ```bash
-   kubectl create secret docker-registry sherlost-images --docker-server=ghcr.io --docker-username=Amirkt20 --docker-password=<token>
+   kubectl create secret docker-registry sherlost-images --docker-server=ghcr.io --docker-username=<name> --docker-password=<token>
    ```
 
 3. Write down what is different from `deploy/chart/values.yaml`:
@@ -60,7 +60,7 @@ A worker is always busy when there is work, so its processor says the same for t
      api: ghcr.io/amirkt20/sherlost/api:1.0.0
      worker: ghcr.io/amirkt20/sherlost/worker:1.0.0
      demo: ghcr.io/amirkt20/sherlost/demo:1.0.0
-     pullSecret: sherlost-images # not needed when the images are public
+     pullSecret: sherlost-images # only for a private registry
    ingress: { enabled: true, host: lost.example.org, className: nginx }
    mail: { url: "smtps://...", from: "Sherlost <lost@example.org>" }
    ```
