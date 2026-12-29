@@ -144,3 +144,7 @@ For a new version, raise the number in `server/pyproject.toml`, `web/package.jso
 ## Built with
 
 OpenCLIP ViT-B/16 (MIT), U²-Net (Apache 2.0), DISK and LightGlue (Apache 2.0), RapidOCR (Apache 2.0), PostgreSQL, Valkey, Qdrant, SeaweedFS, nginx, FastAPI and React. The font is Sofia Sans (OFL), the icons are Phosphor (MIT).
+
+## Licence
+
+The code is free to use under the [MIT licence](LICENSE). The demo photos and the vision models are not part of that. The photos have the licences in [demo/CREDITS.md](demo/CREDITS.md), and the models have the ones named above.
