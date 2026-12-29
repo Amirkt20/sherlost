@@ -36,7 +36,7 @@ export function PhonePage() {
           <>
             <p>Right now only this computer can open Sherlost. One command gives it an address for phones as well. Type it in the terminal, in the folder of Sherlost:</p>
             <Copyable text="sh share.sh" />
-            <p className="hint">The code to scan appears here by itself, after one to five minutes.</p>
+            <p className="hint">The code to scan appears here by itself as soon as the address works. That can take some minutes.</p>
           </>
         ) : (
           <>

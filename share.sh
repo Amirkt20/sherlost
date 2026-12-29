@@ -52,7 +52,7 @@ known() {
   done
   return 1
 }
-printf "Waiting until the internet knows it. That takes one to five minutes "
+printf "Waiting until the internet knows it. That can take some minutes "
 for n in $(seq 150); do
   if known; then break; fi
   if [ $((n % 5)) = 0 ]; then printf .; fi
